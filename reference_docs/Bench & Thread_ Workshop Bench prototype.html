@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bench &amp; Thread: Repair Service and Custom Apparel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Caveat:wght@600&family=DM+Mono:wght@500&family=DM+Sans:wght@400;600;700&display=swap">
+<style>
+:root{--paper:#E8DCC4;--card:#FAF7F0;--ink:#1B1B1B;--denim:#2F4B7C;--thread:#D8402B;--grid:rgba(47,75,124,.14);--on-thread:#FAF7F0;--on-denim:#FAF7F0;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#1E1A15;--card:#2A251E;--ink:#F1E9D6;--denim:#7FA0DB;--thread:#FF6B53;--grid:rgba(127,160,219,.12);--on-thread:#1B1B1B;--on-denim:#1B1B1B;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#1E1A15;--card:#2A251E;--ink:#F1E9D6;--denim:#7FA0DB;--thread:#FF6B53;--grid:rgba(127,160,219,.12);--on-thread:#1B1B1B;--on-denim:#1B1B1B;color-scheme:dark}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 34px);scroll-behavior:smooth}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;padding-top:30px;overflow-x:clip;background-color:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px;color:var(--ink);font:400 1rem/1.55 'DM Sans',system-ui,sans-serif}
+.tape{position:fixed;inset:0 0 auto 0;z-index:30;padding-top:env(safe-area-inset-top,0px);background:var(--card);border-bottom:3px solid var(--ink)}
+.tape-bar{position:relative;height:22px}
+.tape-fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--thread)}
+.tape-bar::after{content:"";position:absolute;inset:auto 0 0 0;height:9px;background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 12px)}
+#thread{position:fixed;inset:0;z-index:50;pointer-events:none}
+.wrap{max-width:1080px;margin:0 auto;padding:0 clamp(1rem,4vw,2rem)}
+nav{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding:1.1rem 0}
+.logo{font:400 1.35rem 'Alfa Slab One','Rockwell','Roboto Slab',Georgia,serif;color:var(--ink);text-decoration:none}
+.logo b{color:var(--thread);font-weight:400}
+nav ul{display:flex;gap:1.2rem;list-style:none;margin:0;padding:0;font-weight:600}
+nav a:not(.logo){color:var(--ink);text-decoration:none;border-bottom:2px dashed var(--thread)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--denim);outline-offset:3px}
+h1,h2,h3{font-family:'Alfa Slab One','Rockwell','Roboto Slab',Georgia,serif;font-weight:400;margin:0}
+h1{font-size:clamp(2.3rem,6.5vw,4.4rem);line-height:1.04;margin-bottom:1rem}
+h2{font-size:clamp(1.8rem,4.5vw,2.8rem);line-height:1.1;margin-bottom:.7rem}
+h3{font-size:1.25rem;margin-bottom:.8rem}
+.hand{font:600 1.4rem/1.2 'Caveat','Bradley Hand',cursive}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:2.5rem;align-items:center;padding:2.2rem 0 3rem}
+.lead{font-size:1.15rem;max-width:34rem;margin:0}
+.cta{display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.5rem}
+.btn{display:inline-block;font:700 1rem 'DM Sans',system-ui,sans-serif;padding:.75rem 1.1rem;border:3px solid var(--ink);background:var(--thread);color:var(--on-thread);box-shadow:4px 4px 0 var(--ink);cursor:pointer;text-decoration:none}
+.btn.alt{background:var(--denim);color:var(--on-denim)}
+.btn:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+.tag{position:relative;background:var(--card);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:2.4rem 1.4rem 1.4rem;transform:rotate(2deg)}
+.tag::before{content:"";position:absolute;top:.8rem;left:50%;width:16px;height:16px;margin-left:-8px;border:3px solid var(--ink);border-radius:50%;background:var(--paper)}
+.tag label{display:block;color:var(--denim)}
+.row{display:flex;gap:.6rem;flex-wrap:wrap;margin:.3rem 0}
+input[type=text],input[type=number],select{flex:1;min-width:0;font:500 1rem 'DM Mono',ui-monospace,Menlo,monospace;padding:.65rem .8rem;border:3px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:0}
+.small{font-size:.85rem;opacity:.8;margin:.2rem 0 0}
+.tag dl{margin:1rem 0 .4rem;display:grid;grid-template-columns:auto 1fr;gap:.2rem .9rem}
+.tag dt{opacity:.7}.tag dd{margin:0;font-weight:700}
+.steps{list-style:none;margin:.6rem 0 0;padding:0}
+.steps li{display:flex;align-items:center;gap:.7rem;padding:.25rem 0;opacity:.55}
+.steps li::before{content:"";flex:none;width:1.1rem;height:1.1rem;border:3px solid var(--ink)}
+.steps li.done{opacity:1}.steps li.done::before{background:var(--denim)}
+.steps li.now{opacity:1;font-weight:700}.steps li.now::before{background:var(--thread)}
+#msg{margin:.5rem 0 0;color:var(--thread)}
+.stamp{display:inline-block;border:3px solid var(--thread);color:var(--thread);background:var(--card);padding:.15rem .6rem;font:700 .9rem 'DM Sans',sans-serif;text-transform:uppercase;letter-spacing:.1em;transform:rotate(-7deg)}
+.tag .stamp{position:absolute;right:-.6rem;bottom:-1rem}
+.mqw{overflow:hidden;padding:.9rem 0}
+.mq{margin:0 -2vw;transform:rotate(-1deg);border-block:3px solid var(--ink);background:var(--denim);color:var(--on-denim);overflow:hidden;white-space:nowrap;padding:.6rem 0;font-weight:700;font-size:1.05rem}
+.mq-in{display:inline-block;animation:mq 24s linear infinite}
+@keyframes mq{to{transform:translateX(-50%)}}
+section{padding:3rem 0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:2.2rem;align-items:start;margin-top:1.4rem}
+.card{background:var(--card);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:1.3rem}
+.ba{--p:50%;position:relative;height:230px;border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);overflow:hidden;background:var(--denim);touch-action:pan-y}
+.pane{position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(255,255,255,.09) 0 3px,transparent 3px 7px),var(--denim)}
+.before{clip-path:inset(0 calc(100% - var(--p)) 0 0)}
+.tear{position:absolute;left:8%;right:8%;top:42%;height:34px;background:var(--paper);clip-path:polygon(0 40%,8% 0,16% 60%,24% 10%,32% 70%,40% 5%,48% 65%,56% 0,64% 60%,72% 10%,80% 70%,88% 5%,100% 50%,100% 100%,88% 70%,80% 100%,72% 60%,64% 100%,56% 55%,48% 100%,40% 60%,32% 100%,24% 55%,16% 100%,8% 60%,0 100%)}
+.patch{position:absolute;left:12%;right:12%;top:40%;height:40px;background:rgba(255,255,255,.2);border:3px dashed var(--thread)}
+.lab{position:absolute;top:.6rem;background:var(--card);color:var(--ink);border:2px solid var(--ink);padding:.1rem .5rem;font-weight:700;font-size:.85rem}
+.before .lab{left:.6rem}.after .lab{right:.6rem}
+.ba::after{content:"";position:absolute;top:0;bottom:0;left:var(--p);width:4px;margin-left:-2px;background:var(--card);box-shadow:0 0 0 2px var(--ink);pointer-events:none}
+.ba input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.ba:focus-within{outline:3px solid var(--thread);outline-offset:4px}
+.label{position:relative;background:#FAF7F0;color:#1B1B1B;border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:1.4rem 1.5rem}
+.label::before{content:"";position:absolute;inset:8px;border:2px dashed #D8402B;pointer-events:none}
+.label ul{list-style:none;margin:.4rem 0 0;padding:0}
+.label li{display:flex;justify-content:space-between;gap:1rem;padding:.6rem 0;border-bottom:1px dotted #1B1B1B}
+.label li span:last-child{font-family:'DM Mono',ui-monospace,Menlo,monospace;font-weight:500;text-align:right}
+.label p{margin:.9rem 0 0;font-size:.9rem}
+.tee{display:block;width:100%;max-width:190px;margin:0 auto .6rem;--c:#2F4B7C}
+.tee path{fill:var(--c);stroke:var(--ink);stroke-width:3;stroke-linejoin:round}
+.sw{display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0 1rem}
+.sw button{width:2.6rem;height:2.6rem;padding:0;border:3px solid var(--ink);cursor:pointer}
+.sw button[aria-pressed="true"]{outline:3px solid var(--thread);outline-offset:2px}
+.card label{display:block;font-weight:600;margin:.8rem 0 .3rem}
+#out{margin:.9rem 0 0;font-family:'DM Mono',ui-monospace,Menlo,monospace;font-weight:500}
+.contact{text-align:center;max-width:640px;margin:0 auto}
+.contact .cta{justify-content:center}
+.contact .stamp{margin-bottom:1rem}
+footer{padding:1rem 0 3rem;font-size:.85rem;opacity:.75}
+@media (max-width:780px){.hero,.cols{grid-template-columns:1fr}.tag{transform:rotate(1deg)}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.mq-in{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="thread" aria-hidden="true"></canvas>
+<div class="tape" aria-hidden="true"><div class="tape-bar"><div class="tape-fill" id="fill"></div></div></div>
+
+<div class="wrap">
+<nav>
+<a class="logo" href="#top">Bench <b>&amp;</b> Thread</a>
+<ul><li><a href="#repair">Repair</a></li><li><a href="#apparel">Custom apparel</a></li><li><a href="#contact">Contact</a></li></ul>
+</nav>
+
+<header class="hero" id="top">
+<div>
+<p class="hand">A small workshop with a real workbench</p>
+<h1>We fix it. We sew it. We make it.</h1>
+<p class="lead">Repairs and custom apparel under one roof. Tell us what’s broken or what you want made, and we’ll quote the price before we start.</p>
+<div class="cta"><a class="btn" href="#repair">Start a repair</a><a class="btn alt" href="#apparel">Order custom apparel</a></div>
+</div>
+
+<div class="tag">
+<label class="hand" for="tk">Work order. Enter your ticket number</label>
+<div class="row"><input id="tk" type="text" inputmode="numeric" maxlength="4" value="0431" autocomplete="off"><button class="btn" id="go" type="button">Check</button></div>
+<p class="small">Sample tickets: 0427, 0431, 0436</p>
+<dl><dt>Item</dt><dd id="it"></dd><dt>Status</dt><dd id="st"></dd></dl>
+<ol class="steps" id="steps"></ol>
+<p class="hand" id="msg" aria-live="polite"></p>
+<span class="stamp" id="stamp" hidden>Ready</span>
+</div>
+</header>
+</div>
+
+<div class="mqw"><div class="mq"><div class="mq-in"><span>Repair + Alter + Restore + Cut + Sew + Print + Pack + Repair + Alter + Restore + Cut + Sew + Print + Pack + </span><span>Repair + Alter + Restore + Cut + Sew + Print + Pack + Repair + Alter + Restore + Cut + Sew + Print + Pack + </span></div></div></div>
+
+<main class="wrap">
+<section id="repair">
+<h2>Bring it in torn, take it home mended.</h2>
+<div class="cols">
+<div>
+<p class="lead">Zippers, seams, straps, hems. We look at it with you, give a price, then get to work. Every job gets a ticket so you can check progress without calling.</p>
+<p class="hand" style="color:var(--thread);margin-top:1rem">Drag the slider to see the difference.</p>
+</div>
+<div class="ba" id="ba">
+<div class="pane after"><span class="lab">After</span><div class="patch"></div></div>
+<div class="pane before"><span class="lab">Before</span><div class="tear"></div></div>
+<input id="rg" type="range" min="0" max="100" value="50" aria-label="Compare before and after">
+</div>
+</div>
+</section>
+
+<section id="apparel">
+<h2>Made to order, 12 pieces and up.</h2>
+<p class="lead">Pick a colour, check the price, then message us your design.</p>
+<div class="cols">
+<div class="label">
+<h3>Price label</h3>
+<ul>
+<li><span>T-shirt, cotton, screen print</span><span>from Rp 65.000</span></li>
+<li><span>Polo shirt</span><span>from Rp 95.000</span></li>
+<li><span>Hoodie</span><span>from Rp 185.000</span></li>
+<li><span>Workwear and uniforms</span><span>ask us</span></li>
+</ul>
+<p>Minimum order 12 pieces. 10% off from 48 pieces. These are sample prices.</p>
+</div>
+<div class="card">
+<svg class="tee" id="tee" viewBox="0 0 160 160" role="img" aria-label="T-shirt preview"><path d="M30 20 L55 8 Q80 24 105 8 L130 20 L150 55 L127 68 L120 58 L120 150 L40 150 L40 58 L33 68 L10 55 Z"/></svg>
+<p style="margin:0;font-weight:600">Colour: <span id="cn">Denim</span></p>
+<div class="sw" id="sw"></div>
+<label for="pr">Product</label>
+<select id="pr"><option value="tee">T-shirt</option><option value="polo">Polo shirt</option><option value="hood">Hoodie</option></select>
+<label for="qty">Quantity</label>
+<input id="qty" type="number" min="1" step="1" value="24" inputmode="numeric">
+<p id="out" aria-live="polite"></p>
+</div>
+</div>
+</section>
+
+<section id="contact">
+<div class="card contact">
+<span class="stamp">Open Mon to Sat</span>
+<h2>Bring it in, or message us.</h2>
+<p class="lead" style="margin:0 auto">Street address and city go here. Hours 09:00 to 17:00.</p>
+<div class="cta"><a class="btn" href="#contact">WhatsApp +62 8xx-xxxx-xxxx</a><a class="btn alt" href="#top">Track a repair</a></div>
+</div>
+</section>
+</main>
+
+<footer class="wrap">Bench &amp; Thread is a design prototype. Names, prices, ticket numbers and contact details are placeholders.</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+const fill=$('fill');
+function prog(){const h=document.documentElement,m=h.scrollHeight-h.clientHeight;fill.style.width=(m>0?h.scrollTop/m*100:0)+'%'}
+addEventListener('scroll',prog,{passive:true});prog();
+
+const S=['Received','Diagnosed','In repair','Ready for pickup'];
+const T={'0427':['Backpack, strap torn',3],'0431':['Jacket, zipper stuck',2],'0436':['Tote bag, seam undone',0]};
+function show(){
+const k=$('tk').value.trim(),t=T[k];
+$('steps').innerHTML=S.map((n,i)=>'<li class="'+(t?(i<t[1]?'done':i===t[1]?'now':''):'')+'">'+n+'</li>').join('');
+$('it').textContent=t?t[0]:'Not found';
+$('st').textContent=t?S[t[1]]:'-';
+$('stamp').hidden=!(t&&t[1]===3);
+$('msg').textContent=t?'':'No ticket “'+k+'” on the bench. Try 0427, 0431 or 0436.';
+}
+$('go').addEventListener('click',show);
+$('tk').addEventListener('keydown',e=>{if(e.key==='Enter')show()});
+show();
+
+$('rg').addEventListener('input',e=>$('ba').style.setProperty('--p',e.target.value+'%'));
+
+const C=[['Denim','#2F4B7C'],['Thread red','#D8402B'],['Kraft','#C9A66B'],['Chalk','#FAF7F0'],['Charcoal','#1B1B1B'],['Olive','#5F6B3A']];
+$('sw').innerHTML=C.map((c,i)=>'<button type="button" aria-label="'+c[0]+'" aria-pressed="'+(i===0)+'" style="background:'+c[1]+'" data-i="'+i+'"></button>').join('');
+$('sw').addEventListener('click',e=>{
+const b=e.target.closest('button');if(!b)return;
+const c=C[b.dataset.i];
+$('tee').style.setProperty('--c',c[1]);
+$('cn').textContent=c[0];
+[...$('sw').children].forEach(x=>x.setAttribute('aria-pressed',x===b));
+});
+
+const P={tee:65000,polo:95000,hood:185000};
+const rp=n=>'Rp '+n.toLocaleString('id-ID');
+function calc(){
+const q=Math.floor(+$('qty').value);
+if(!(q>=12)){$('out').textContent='Minimum order is 12 pieces.';return}
+const p=Math.round(P[$('pr').value]*(q>=48?9:10)/10);
+$('out').textContent=rp(p*q)+' total, '+rp(p)+' each';
+}
+$('pr').addEventListener('input',calc);
+$('qty').addEventListener('input',calc);
+calc();
+
+if(matchMedia('(pointer:fine)').matches&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+const c=$('thread'),x=c.getContext('2d');
+let pts=[],n=0;
+const fit=()=>{c.width=innerWidth;c.height=innerHeight};
+fit();addEventListener('resize',fit);
+addEventListener('pointermove',e=>{pts.push({x:e.clientX,y:e.clientY});if(pts.length>24)pts.shift()});
+(function draw(){
+x.clearRect(0,0,c.width,c.height);
+if(pts.length>1){
+x.beginPath();x.moveTo(pts[0].x,pts[0].y);
+for(let i=1;i<pts.length;i++)x.lineTo(pts[i].x,pts[i].y);
+x.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--thread').trim()||'#D8402B';
+x.lineWidth=2;x.lineCap='round';x.lineJoin='round';x.stroke();
+}
+if(pts.length&&++n%2===0)pts.shift();
+requestAnimationFrame(draw);
+})();
+}
+</script>
+</body>
+</html>

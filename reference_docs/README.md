@@ -1,0 +1,1 @@
+This folder contain documents that I use from prev projects unrelated to this Capstone Project that could be use by agents as a reference on how documents are structurally written. Do NOT follow as a mandatory rule or to duplicate the main content blindly.
