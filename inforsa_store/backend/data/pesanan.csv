@@ -1,0 +1,179 @@
+kode_pesanan,tanggal_pesan,nama_customer,no_telepon,jenis_layanan,id_layanan,nama_layanan,perangkat,id_slot,jumlah,total_harga_rp,status
+INF-261005-001,2026-10-05,Umar Susanto,081200000016,Servis,S26,Handphone Mati Total,Handphone,S0021,1,21000,Dikonfirmasi
+INF-261005-002,2026-10-05,Dimas Pratama,081200000084,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0015,1,42000,Dikonfirmasi
+INF-261006-001,2026-10-06,Fajar Firmansyah,081200000017,Servis,S26,Pasang LCD Handphone,Handphone,S0035,1,12250,Dikonfirmasi
+INF-261006-002,2026-10-06,Alya Rahma,081200000101,Servis,S26,Pasang LCD Handphone,Handphone,S0029,1,12250,Dikonfirmasi
+INF-261006-003,2026-10-06,Qori Handayani,081200000054,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0034,1,42000,Dikonfirmasi
+INF-261006-004,2026-10-06,Rafi Siregar,081200000108,Servis,S26,Pasang LCD Handphone,Handphone,S0048,1,12250,Ditolak
+INF-261006-005,2026-10-06,Qori Wijaya,081200000066,Konveksi,L09,Kaos Sablon Custom,-,,39,2535000,Dikonfirmasi
+INF-261007-001,2026-10-07,Rafi Anggraini,081200000041,Servis,S16,Ganti Keyboard Laptop,Laptop,S0045,1,42000,Ditolak
+INF-261007-002,2026-10-07,Dian Setiawan,081200000061,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0052,1,28000,Dikonfirmasi
+INF-261007-003,2026-10-07,Zahra Kusuma,081200000096,Konveksi,L09,Kaos Sablon Custom,-,,29,1885000,Ditolak
+INF-261008-001,2026-10-08,Kirana Maulana,081200000030,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0060,1,28000,Dikonfirmasi
+INF-261008-002,2026-10-08,Vina Siregar,081200000046,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0070,1,42000,Dikonfirmasi
+INF-261008-003,2026-10-08,Alya Rahma,081200000101,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0054,1,42000,Dikonfirmasi
+INF-261008-004,2026-10-08,Zahra Firmansyah,081200000020,Servis,S26,Pasang LCD Handphone,Handphone,S0059,1,12250,Dikonfirmasi
+INF-261008-005,2026-10-08,Olivia Maulana,081200000107,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0049,1,42000,Dikonfirmasi
+INF-261009-001,2026-10-09,Rendra Siregar,081200000011,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0064,1,42000,Dikonfirmasi
+INF-261009-002,2026-10-09,Maya Firmansyah,081200000095,Servis,S16,Ganti Keyboard Laptop,Laptop,S0076,1,42000,Dikonfirmasi
+INF-261009-003,2026-10-09,Zahra Hidayat,081200000109,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0061,1,42000,Ditolak
+INF-261011-001,2026-10-11,Zahra Pratama,081200000040,Servis,S01,Install Ulang dan Maintenance Laptop,Laptop,S0069,1,43750,Dikonfirmasi
+INF-261011-002,2026-10-11,Hendra Utami,081200000038,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0067,1,42000,Ditolak
+INF-261011-003,2026-10-11,Qori Permana,081200000025,Konveksi,L10,Hoodie Angkatan,-,,60,9000000,Dikonfirmasi
+INF-261011-004,2026-10-11,Kirana Saputra,081200000062,Konveksi,L09,Kaos Sablon Custom,-,,55,3575000,Ditolak
+INF-261011-005,2026-10-11,Dian Lestari,081200000069,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0072,1,42000,Dikonfirmasi
+INF-261011-007,2026-10-11,Yuda Purnama,081200000009,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0075,1,28000,Menunggu
+INF-261012-001,2026-10-12,Lutfi Purnama,081200000032,Servis,S26,Service Handphone (Kerusakan Berat),Handphone,S0080,1,250000,Dikonfirmasi
+INF-261012-002,2026-10-12,Rafi Siregar,081200000108,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0091,1,42000,Dikonfirmasi
+INF-261012-003,2026-10-12,Umar Susanto,081200000016,Servis,S16,Ganti Keyboard Laptop,Laptop,S0079,1,42000,Dikonfirmasi
+INF-261012-004,2026-10-12,Lutfi Purnama,081200000032,Konveksi,L11,Kemeja atau PDL Custom,-,,35,4200000,Ditolak
+INF-261012-005,2026-10-12,Candra Lestari,081200000045,Servis,S01,"Install Ulang, Cleaning, dan Repasta Laptop",Laptop,S0081,1,70000,Dikonfirmasi
+INF-261012-006,2026-10-12,Candra Santoso,081200000100,Servis,S01,"Install Ulang, Cleaning, dan Repasta Laptop",Laptop,S0085,1,70000,Dikonfirmasi
+INF-261013-001,2026-10-13,Maya Saputra,081200000056,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0105,1,42000,Dikonfirmasi
+INF-261013-002,2026-10-13,Yuda Setiawan,081200000064,Servis,S26,Handphone Mati Total,Handphone,S0096,1,21000,Dikonfirmasi
+INF-261013-003,2026-10-13,Candra Handayani,081200000089,Konveksi,L11,Kemeja atau PDL Custom,-,,28,3360000,Dikonfirmasi
+INF-261015-001,2026-10-15,Rendra Handayani,081200000103,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0120,1,28000,Dikonfirmasi
+INF-261015-002,2026-10-15,Joko Purnama,081200000085,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0112,1,42000,Dikonfirmasi
+INF-261015-003,2026-10-15,Rafi Anggraini,081200000041,Servis,S16,Ganti Keyboard Laptop,Laptop,S0117,1,42000,Dikonfirmasi
+INF-261015-004,2026-10-15,Gita Lestari,081200000081,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0114,1,42000,Dikonfirmasi
+INF-261015-005,2026-10-15,Umar Susanto,081200000016,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0130,1,42000,Dikonfirmasi
+INF-261016-001,2026-10-16,Tegar Lestari,081200000003,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0126,1,42000,Dikonfirmasi
+INF-261016-002,2026-10-16,Qori Anggraini,081200000087,Konveksi,L10,Hoodie Angkatan,-,,49,7350000,Dikonfirmasi
+INF-261016-003,2026-10-16,Rafi Siregar,081200000108,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0127,1,42000,Dikonfirmasi
+INF-261016-004,2026-10-16,Yuda Ramadhan,081200000083,Servis,S26,Service Handphone (Kerusakan Berat),Handphone,S0131,1,250000,Dikonfirmasi
+INF-261016-005,2026-10-16,Zahra Siregar,081200000035,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0133,1,28000,Dikonfirmasi
+INF-261016-006,2026-10-16,Qori Santoso,081200000079,Servis,S01,"Install Ulang, Cleaning, dan Repasta Laptop",Laptop,S0138,1,70000,Dikonfirmasi
+INF-261017-001,2026-10-17,Joko Purnama,081200000085,Konveksi,L09,Kaos Sablon Custom,-,,7,455000,Dikonfirmasi
+INF-261017-002,2026-10-17,Tegar Rahma,081200000102,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0144,1,28000,Dikonfirmasi
+INF-261017-003,2026-10-17,Bima Nugraha,081200000072,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0121,1,42000,Ditolak
+INF-261018-001,2026-10-18,Zahra Firmansyah,081200000020,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0141,1,28000,Dikonfirmasi
+INF-261018-003,2026-10-18,Olivia Purnama,081200000088,Servis,S26,Handphone Mati Total,Handphone,S0122,1,21000,Dikonfirmasi
+INF-261018-004,2026-10-18,Qori Handayani,081200000054,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0135,1,42000,Ditolak
+INF-261018-005,2026-10-18,Dian Setiawan,081200000061,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0142,1,42000,Dikonfirmasi
+INF-261019-001,2026-10-19,Kirana Saputra,081200000062,Servis,S16,Ganti Keyboard Laptop,Laptop,S0150,1,42000,Dikonfirmasi
+INF-261019-002,2026-10-19,Hendra Setiawan,081200000063,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0153,1,42000,Dikonfirmasi
+INF-261020-001,2026-10-20,Putra Saputra,081200000097,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0160,1,42000,Dikonfirmasi
+INF-261021-001,2026-10-21,Hendra Ramadhan,081200000052,Servis,S01,Install Ulang dan Maintenance Laptop,Laptop,S0168,1,43750,Dikonfirmasi
+INF-261021-002,2026-10-21,Yuda Purnama,081200000009,Servis,S01,Install Ulang dan Maintenance Laptop,Laptop,S0172,1,43750,Dikonfirmasi
+INF-261021-003,2026-10-21,Citra Firmansyah,081200000099,Konveksi,L12,Jaket Komunitas,-,,45,7875000,Dikonfirmasi
+INF-261021-004,2026-10-21,Qori Wijaya,081200000066,Konveksi,L10,Hoodie Angkatan,-,,37,5550000,Dikonfirmasi
+INF-261021-005,2026-10-21,Vina Handayani,081200000044,Servis,S26,Pasang LCD Handphone,Handphone,S0164,1,12250,Dikonfirmasi
+INF-261021-006,2026-10-21,Wahyu Susanto,081200000023,Konveksi,L12,Jaket Komunitas,-,,39,6825000,Dikonfirmasi
+INF-261022-001,2026-10-22,Umar Setiawan,081200000050,Servis,S26,Service Handphone (Kerusakan Berat),Handphone,S0174,1,250000,Dikonfirmasi
+INF-261022-002,2026-10-22,Maya Santoso,081200000031,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0184,1,42000,Dikonfirmasi
+INF-261022-003,2026-10-22,Intan Pratama,081200000028,Konveksi,L09,Kaos Sablon Custom,-,,51,3315000,Dikonfirmasi
+INF-261022-004,2026-10-22,Bima Nugraha,081200000072,Servis,S16,Ganti Keyboard Laptop,Laptop,S0180,1,42000,Ditolak
+INF-261022-005,2026-10-22,Vina Ramadhan,081200000051,Servis,S01,"Install Ulang, Cleaning, dan Repasta Laptop",Laptop,S0177,1,70000,Dikonfirmasi
+INF-261023-001,2026-10-23,Dian Hidayat,081200000071,Servis,S26,Handphone Mati Total,Handphone,S0185,1,21000,Dikonfirmasi
+INF-261023-002,2026-10-23,Umar Permana,081200000105,Konveksi,L10,Hoodie Angkatan,-,,57,8550000,Dikonfirmasi
+INF-261023-003,2026-10-23,Candra Siregar,081200000005,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0192,1,42000,Dikonfirmasi
+INF-261023-004,2026-10-23,Zahra Siregar,081200000035,Konveksi,L11,Kemeja atau PDL Custom,-,,14,1680000,Dikonfirmasi
+INF-261023-005,2026-10-23,Bima Ramadhan,081200000024,Servis,S01,"Install Ulang, Cleaning, dan Repasta Laptop",Laptop,S0199,1,70000,Dikonfirmasi
+INF-261023-006,2026-10-23,Yuda Ramadhan,081200000083,Servis,S16,Ganti Keyboard Laptop,Laptop,S0181,1,42000,Dikonfirmasi
+INF-261024-001,2026-10-24,Qori Wijaya,081200000066,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0196,1,42000,Dikonfirmasi
+INF-261024-002,2026-10-24,Lutfi Permana,081200000053,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0201,1,42000,Dikonfirmasi
+INF-261024-003,2026-10-24,Citra Susanto,081200000001,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0190,1,42000,Dikonfirmasi
+INF-261025-001,2026-10-25,Candra Anggraini,081200000004,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0186,1,28000,Dikonfirmasi
+INF-261025-002,2026-10-25,Maya Saputra,081200000056,Servis,S16,Ganti Keyboard Laptop,Laptop,S0193,1,42000,Dikonfirmasi
+INF-261025-003,2026-10-25,Yuda Setiawan,081200000064,Servis,S26,Handphone Mati Total,Handphone,S0195,1,21000,Dikonfirmasi
+INF-261025-004,2026-10-25,Dimas Siregar,081200000059,Konveksi,L11,Kemeja atau PDL Custom,-,,25,3000000,Dikonfirmasi
+INF-261025-005,2026-10-25,Intan Nugraha,081200000057,Konveksi,L10,Hoodie Angkatan,-,,36,5400000,Dikonfirmasi
+INF-261025-006,2026-10-25,Intan Pratama,081200000028,Servis,S26,Pasang LCD Handphone,Handphone,S0183,1,12250,Dikonfirmasi
+INF-261026-001,2026-10-26,Qori Anggraini,081200000087,Servis,S26,Handphone Mati Total,Handphone,S0198,1,21000,Dikonfirmasi
+INF-261026-002,2026-10-26,Maya Saputra,081200000056,Servis,S26,Service Handphone (Kerusakan Berat),Handphone,S0207,1,250000,Dikonfirmasi
+INF-261026-004,2026-10-26,Maya Setiawan,081200000047,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0216,1,42000,Menunggu
+INF-261027-001,2026-10-27,Rafi Siregar,081200000108,Servis,S26,Service Handphone (Kerusakan Berat),Handphone,S0209,1,250000,Dikonfirmasi
+INF-261027-002,2026-10-27,Bima Nugraha,081200000072,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0219,1,42000,Dikonfirmasi
+INF-261027-003,2026-10-27,Dian Pratama,081200000076,Servis,S01,Install Ulang dan Maintenance Laptop,Laptop,S0223,1,43750,Dikonfirmasi
+INF-261027-005,2026-10-27,Naufal Susanto,081200000106,Konveksi,L12,Jaket Komunitas,-,,12,2100000,Dikonfirmasi
+INF-261027-006,2026-10-27,Hendra Utami,081200000038,Servis,S01,Install Ulang dan Maintenance Laptop,Laptop,S0208,1,43750,Dikonfirmasi
+INF-261028-001,2026-10-28,Rendra Wijaya,081200000058,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0235,1,42000,Dikonfirmasi
+INF-261029-001,2026-10-29,Dimas Siregar,081200000059,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0231,1,42000,Dikonfirmasi
+INF-261029-002,2026-10-29,Hendra Rahma,081200000018,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0234,1,42000,Dikonfirmasi
+INF-261029-003,2026-10-29,Bunga Lestari,081200000033,Servis,S26,Pasang LCD Handphone,Handphone,S0233,1,12250,Dikonfirmasi
+INF-261030-001,2026-10-30,Ardi Permana,081200000067,Servis,S26,Service Handphone (Kerusakan Berat),Handphone,S0249,1,250000,Dikonfirmasi
+INF-261031-002,2026-10-31,Qori Handayani,081200000054,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0244,1,28000,Dikonfirmasi
+INF-261031-003,2026-10-31,Citra Firmansyah,081200000099,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0255,1,42000,Dikonfirmasi
+INF-261031-005,2026-10-31,Naufal Handayani,081200000060,Konveksi,L09,Kaos Sablon Custom,-,,39,2535000,Dikonfirmasi
+INF-261031-006,2026-10-31,Citra Firmansyah,081200000099,Servis,S01,"Install Ulang, Cleaning, dan Repasta Laptop",Laptop,S0241,1,70000,Dikonfirmasi
+INF-261101-001,2026-11-01,Ardi Permana,081200000067,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0262,1,42000,Dikonfirmasi
+INF-261101-002,2026-11-01,Intan Pratama,081200000028,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0259,1,42000,Dikonfirmasi
+INF-261101-003,2026-11-01,Ardi Setiawan,081200000015,Konveksi,L12,Jaket Komunitas,-,,32,5600000,Dikonfirmasi
+INF-261102-002,2026-11-02,Rafi Siregar,081200000108,Servis,S01,"Install Ulang, Cleaning, dan Repasta Laptop",Laptop,S0256,1,70000,Dikonfirmasi
+INF-261103-001,2026-11-03,Dian Hidayat,081200000071,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0276,1,42000,Dikonfirmasi
+INF-261103-002,2026-11-03,Qori Wijaya,081200000066,Servis,S26,Pasang LCD Handphone,Handphone,S0275,1,12250,Ditolak
+INF-261103-003,2026-11-03,Dimas Pratama,081200000084,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0268,1,42000,Dikonfirmasi
+INF-261103-004,2026-11-03,Dimas Pratama,081200000084,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0273,1,28000,Dikonfirmasi
+INF-261103-005,2026-11-03,Salsa Ramadhan,081200000006,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0286,1,28000,Dikonfirmasi
+INF-261103-006,2026-11-03,Tegar Santoso,081200000022,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0282,1,42000,Dikonfirmasi
+INF-261104-001,2026-11-04,Umar Permana,081200000105,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0292,1,42000,Dikonfirmasi
+INF-261104-002,2026-11-04,Bima Lestari,081200000012,Servis,S26,Pasang LCD Handphone,Handphone,S0284,1,12250,Dikonfirmasi
+INF-261105-001,2026-11-05,Intan Nugraha,081200000057,Servis,S26,Handphone Mati Total,Handphone,S0294,1,21000,Dikonfirmasi
+INF-261106-001,2026-11-06,Intan Maulana,081200000026,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0307,1,42000,Ditolak
+INF-261106-002,2026-11-06,Dimas Pratama,081200000084,Servis,S26,Pasang LCD Handphone,Handphone,S0309,1,12250,Dikonfirmasi
+INF-261107-001,2026-11-07,Putra Saputra,081200000097,Servis,S26,Service Handphone (Kerusakan Berat),Handphone,S0312,1,250000,Dikonfirmasi
+INF-261107-003,2026-11-07,Rendra Handayani,081200000103,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0303,1,42000,Dikonfirmasi
+INF-261107-005,2026-11-07,Vina Kusuma,081200000086,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0315,1,42000,Dikonfirmasi
+INF-261108-001,2026-11-08,Olivia Purnama,081200000088,Servis,S01,Install Ulang dan Maintenance Laptop,Laptop,S0310,1,43750,Dikonfirmasi
+INF-261108-002,2026-11-08,Lutfi Purnama,081200000032,Konveksi,L10,Hoodie Angkatan,-,,42,6300000,Dikonfirmasi
+INF-261108-003,2026-11-08,Kirana Lestari,081200000073,Servis,S01,"Install Ulang, Cleaning, dan Repasta Laptop",Laptop,S0301,1,70000,Ditolak
+INF-261108-004,2026-11-08,Vina Handayani,081200000044,Konveksi,L09,Kaos Sablon Custom,-,,35,2275000,Dikonfirmasi
+INF-261108-005,2026-11-08,Lutfi Purnama,081200000032,Servis,S01,"Install Ulang, Cleaning, dan Repasta Laptop",Laptop,S0313,1,70000,Dikonfirmasi
+INF-261109-001,2026-11-09,Zahra Utami,081200000065,Konveksi,L10,Hoodie Angkatan,-,,10,1500000,Dikonfirmasi
+INF-261109-002,2026-11-09,Qori Santoso,081200000079,Servis,S26,Handphone Mati Total,Handphone,S0323,1,21000,Dikonfirmasi
+INF-261109-003,2026-11-09,Naufal Purnama,081200000078,Servis,S26,Handphone Mati Total,Handphone,S0333,1,21000,Dikonfirmasi
+INF-261109-004,2026-11-09,Intan Nugraha,081200000057,Servis,S26,Pasang LCD Handphone,Handphone,S0326,1,12250,Dikonfirmasi
+INF-261109-005,2026-11-09,Yuda Purnama,081200000009,Konveksi,L12,Jaket Komunitas,-,,34,5950000,Dikonfirmasi
+INF-261109-006,2026-11-09,Intan Handayani,081200000094,Konveksi,L09,Kaos Sablon Custom,-,,34,2210000,Dikonfirmasi
+INF-261110-001,2026-11-10,Lutfi Permana,081200000053,Servis,S16,Ganti Keyboard Laptop,Laptop,S0336,1,42000,Dikonfirmasi
+INF-261110-002,2026-11-10,Qori Santoso,081200000079,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0345,1,28000,Dikonfirmasi
+INF-261110-003,2026-11-10,Lutfi Pratama,081200000098,Konveksi,L09,Kaos Sablon Custom,-,,50,3250000,Dikonfirmasi
+INF-261110-004,2026-11-10,Tegar Santoso,081200000022,Konveksi,L09,Kaos Sablon Custom,-,,14,910000,Dikonfirmasi
+INF-261110-005,2026-11-10,Yuda Ramadhan,081200000083,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0340,1,28000,Dikonfirmasi
+INF-261111-001,2026-11-11,Hendra Maulana,081200000070,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0346,1,42000,Dikonfirmasi
+INF-261111-002,2026-11-11,Rendra Wijaya,081200000058,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0337,1,42000,Dikonfirmasi
+INF-261112-001,2026-11-12,Naufal Susanto,081200000106,Servis,S26,Handphone Mati Total,Handphone,S0359,1,21000,Dikonfirmasi
+INF-261112-002,2026-11-12,Fajar Firmansyah,081200000017,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0360,1,42000,Dikonfirmasi
+INF-261112-003,2026-11-12,Qori Santoso,081200000079,Servis,S26,Pasang LCD Handphone,Handphone,S0366,1,12250,Dikonfirmasi
+INF-261113-001,2026-11-13,Dian Lestari,081200000069,Konveksi,L12,Jaket Komunitas,-,,38,6650000,Menunggu
+INF-261113-002,2026-11-13,Vina Kusuma,081200000086,Konveksi,L10,Hoodie Angkatan,-,,28,4200000,Dikonfirmasi
+INF-261113-003,2026-11-13,Candra Lestari,081200000045,Konveksi,L10,Hoodie Angkatan,-,,6,900000,Menunggu
+INF-261114-001,2026-11-14,Vina Setiawan,081200000055,Servis,S16,Ganti Keyboard Laptop,Laptop,S0364,1,42000,Dikonfirmasi
+INF-261114-002,2026-11-14,Rendra Handayani,081200000103,Servis,S01,Install Ulang dan Maintenance Laptop,Laptop,S0372,1,43750,Dikonfirmasi
+INF-261115-001,2026-11-15,Candra Anggraini,081200000004,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0376,1,28000,Dikonfirmasi
+INF-261115-002,2026-11-15,Dian Setiawan,081200000061,Konveksi,L09,Kaos Sablon Custom,-,,38,2470000,Menunggu
+INF-261115-003,2026-11-15,Candra Anggraini,081200000004,Servis,S26,Service Handphone (Kerusakan Berat),Handphone,S0363,1,250000,Dikonfirmasi
+INF-261115-004,2026-11-15,Umar Susanto,081200000016,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0381,1,42000,Ditolak
+INF-261115-005,2026-11-15,Gita Lestari,081200000081,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0373,1,28000,Dikonfirmasi
+INF-261115-006,2026-11-15,Intan Lestari,081200000013,Konveksi,L11,Kemeja atau PDL Custom,-,,48,5760000,Menunggu
+INF-261115-007,2026-11-15,Gita Lestari,081200000081,Servis,S01,Install Ulang dan Maintenance Laptop,Laptop,S0370,1,43750,Dikonfirmasi
+INF-261116-001,2026-11-16,Dian Hidayat,081200000071,Konveksi,L09,Kaos Sablon Custom,-,,17,1105000,Menunggu
+INF-261116-002,2026-11-16,Candra Lestari,081200000045,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0378,1,42000,Ditolak
+INF-261117-001,2026-11-17,Olivia Purnama,081200000088,Servis,S16,Ganti Keyboard Laptop,Laptop,S0387,1,42000,Dikonfirmasi
+INF-261117-002,2026-11-17,Qori Setiawan,081200000008,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0385,1,42000,Ditolak
+INF-261117-003,2026-11-17,Lutfi Permana,081200000053,Servis,S01,Install Ulang dan Maintenance Laptop,Laptop,S0394,1,43750,Dikonfirmasi
+INF-261117-005,2026-11-17,Dian Rahma,081200000019,Servis,S01,"Install Ulang, Cleaning, dan Repasta Laptop",Laptop,S0396,1,70000,Dikonfirmasi
+INF-261117-006,2026-11-17,Maya Saputra,081200000056,Konveksi,L11,Kemeja atau PDL Custom,-,,29,3480000,Dikonfirmasi
+INF-261117-007,2026-11-17,Naufal Anggraini,081200000010,Servis,S01,Install Ulang dan Maintenance Laptop,Laptop,S0405,1,43750,Dikonfirmasi
+INF-261118-001,2026-11-18,Maya Firmansyah,081200000095,Konveksi,L10,Hoodie Angkatan,-,,39,5850000,Menunggu
+INF-261119-001,2026-11-19,Candra Siregar,081200000005,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0420,1,28000,Dikonfirmasi
+INF-261119-002,2026-11-19,Maya Firmansyah,081200000095,Konveksi,L09,Kaos Sablon Custom,-,,51,3315000,Dikonfirmasi
+INF-261119-003,2026-11-19,Intan Handayani,081200000094,Servis,S26,Handphone Mati Total,Handphone,S0419,1,21000,Dikonfirmasi
+INF-261119-005,2026-11-19,Intan Maulana,081200000026,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0418,1,42000,Dikonfirmasi
+INF-261120-001,2026-11-20,Salsa Wijaya,081200000082,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0430,1,42000,Dikonfirmasi
+INF-261120-002,2026-11-20,Naufal Purnama,081200000078,Servis,S26,Pasang LCD Handphone,Handphone,S0429,1,12250,Dikonfirmasi
+INF-261120-003,2026-11-20,Maya Saputra,081200000056,Konveksi,L10,Hoodie Angkatan,-,,26,3900000,Dikonfirmasi
+INF-261120-004,2026-11-20,Vina Siregar,081200000046,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0441,1,42000,Dikonfirmasi
+INF-261122-001,2026-11-22,Naufal Purnama,081200000078,Servis,S01,"Install Ulang, Cleaning, dan Repasta Laptop",Laptop,S0436,1,70000,Ditolak
+INF-261122-002,2026-11-22,Tegar Rahma,081200000102,Servis,S01,"Install Ulang, Cleaning, dan Repasta Laptop",Laptop,S0433,1,70000,Dikonfirmasi
+INF-261122-003,2026-11-22,Rafi Setiawan,081200000039,Konveksi,L12,Jaket Komunitas,-,,22,3850000,Menunggu
+INF-261123-001,2026-11-23,Intan Pratama,081200000028,Servis,S05,Virus Cleaning dan Pasang Baut Laptop,Laptop,S0435,1,28000,Dikonfirmasi
+INF-261123-002,2026-11-23,Salsa Saputra,081200000080,Servis,S26,Pasang LCD Handphone,Handphone,S0450,1,12250,Menunggu
+INF-261123-003,2026-11-23,Salsa Wijaya,081200000082,Servis,S04,Cleaning dan Repasta Laptop,Laptop,S0439,1,42000,Dikonfirmasi
+INF-261123-004,2026-11-23,Kirana Maulana,081200000030,Servis,S26,Service Handphone (Kerusakan Berat),Handphone,S0437,1,250000,Dikonfirmasi
+INF-261124-001,2026-11-24,Hendra Rahma,081200000018,Servis,S16,Ganti Keyboard Laptop,Laptop,S0454,1,42000,Menunggu
+INF-261124-002,2026-11-24,Citra Firmansyah,081200000099,Konveksi,L10,Hoodie Angkatan,-,,29,4350000,Dikonfirmasi
+INF-261124-003,2026-11-24,Olivia Maulana,081200000107,Konveksi,L09,Kaos Sablon Custom,-,,9,585000,Menunggu
+INF-261124-004,2026-11-24,Zahra Firmansyah,081200000020,Servis,S26,Service Handphone (Kerusakan Berat),Handphone,S0453,1,250000,Menunggu
+INF-261124-005,2026-11-24,Vina Ramadhan,081200000051,Servis,S26,Pasang LCD Handphone,Handphone,S0462,1,12250,Menunggu
+INF-261124-006,2026-11-24,Kirana Saputra,081200000062,Servis,S01,Install Ulang dan Maintenance Laptop,Laptop,S0445,1,43750,Menunggu

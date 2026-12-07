@@ -1,0 +1,11 @@
+id_layanan,kode_layanan,nama_layanan,jenis_layanan,kategori_perangkat,harga_rp,butuh_jadwal,sumber_harga,aktif,butuh_ukuran,sub_kategori,keterangan_harga,estimasi_harga,harga_mulai
+L09,KNV-KAO,Kaos Sablon Custom,Konveksi,-,65000,Tidak,DUMMY - konfirmasi PIC,Tidak,Tidak,Kaos,,65000,Ya
+L10,KNV-HDI,Hoodie Angkatan,Konveksi,-,150000,Tidak,DUMMY - konfirmasi PIC,Tidak,Tidak,Hoodie,,150000,Ya
+L11,KNV-KMJ,Kemeja atau PDL Custom,Konveksi,-,120000,Tidak,DUMMY - konfirmasi PIC,Tidak,Tidak,Kemeja,,120000,Ya
+L12,KNV-JKT,Jaket Komunitas,Konveksi,-,175000,Tidak,DUMMY - konfirmasi PIC,Tidak,Tidak,Jaket,,175000,Ya
+L13,KNV-LNY,Lanyard & ID Card,Konveksi,-,20000,Tidak,DUMMY - konfirmasi PIC,Ya,Tidak,Lanyard,,20000,Tidak
+L14,KNV-PDH,PDH / Kemeja Organisasi,Konveksi,-,135000,Tidak,DUMMY - konfirmasi PIC,Ya,Ya,PDH,,135000,Tidak
+L38,KNV-POL,Polo Shirt,Konveksi,-,65000,Tidak,DUMMY - konfirmasi PIC,Ya,Tidak,Polo,,65000,Ya
+L39,KNV-JHK,Jaket / Hoodie / Rompi,Konveksi,-,165000,Tidak,DUMMY - konfirmasi PIC,Ya,Ya,Jaket,,165000,Ya
+L40,KNV-KSA,Kaos Angkatan / Event,Konveksi,-,65000,Tidak,DUMMY - konfirmasi PIC,Ya,Ya,Kaos,,65000,Ya
+L41,KNV-TPO,Topi Custom,Konveksi,-,75000,Tidak,DUMMY - konfirmasi PIC,Ya,Tidak,Topi,,75000,Ya
