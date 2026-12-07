@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Laptop, Shirt, Smartphone, Wrench } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Laptop, Shirt, Smartphone, Wrench } from 'lucide-react';
 import api, { getAssetUrl } from '../../api';
 import { formatTanggalDokumentasi } from '../../format';
 import { useTheme } from '../../hooks/useTheme';
@@ -9,6 +9,7 @@ import HelpCenterPanel from '../../components/HelpCenterPanel';
 import { Button } from '../../components/ui/button';
 import { KONVEKSI_CATALOG } from '../../data/konveksiCatalog';
 import { REVIEWS } from '../../data/reviews';
+import { cn } from '../../lib/utils';
 
 const TESTIMONI = [
   {
@@ -114,12 +115,17 @@ function mapUlasan(item) {
   };
 }
 
-function TestimoniPhoto({ item }) {
+function TestimoniPhoto({ item, wide = false }) {
   const [failed, setFailed] = useState(false);
   const Icon = item.icon;
 
   return (
-    <div className="relative h-[260px] overflow-hidden rounded-lg border border-hairline bg-canvas">
+    <div
+      className={cn(
+        'relative overflow-hidden rounded-lg border border-hairline bg-canvas',
+        wide ? 'h-[260px] md:h-full md:min-h-[280px]' : 'h-[260px]',
+      )}
+    >
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-sm leading-snug text-muted">
         <Icon size={28} strokeWidth={1.5} aria-hidden="true" />
         <span>Foto testimoni pelanggan</span>
@@ -136,6 +142,29 @@ function TestimoniPhoto({ item }) {
         />
       )}
     </div>
+  );
+}
+
+function TestimoniCard({ item, wide = false }) {
+  return (
+    <article
+      className={cn(
+        'flex h-full flex-col justify-between rounded-xl border border-hairline bg-surface p-2',
+        wide && 'h-full md:grid md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] md:items-stretch md:gap-2',
+      )}
+    >
+      <TestimoniPhoto item={item} wide={wide} />
+      <div className="flex flex-1 flex-col px-1.5 pb-2 pt-3.5 md:justify-center">
+        <h3 className="text-base font-medium leading-snug tracking-tight break-words">
+          {item.title}
+        </h3>
+        <blockquote className="mt-2 text-sm leading-relaxed">“{item.quote}”</blockquote>
+        <p className="mt-auto pt-3 truncate text-xs leading-snug text-quiet">
+          {item.lane} selesai
+          {item.date ? ` · ${item.date}` : ''}
+        </p>
+      </div>
+    </article>
   );
 }
 
@@ -165,40 +194,15 @@ export default function Home({ route, navigate }) {
     };
   }, []);
 
-  const total = reviews.length;
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const [transitionEnabled, setTransitionEnabled] = useState(true);
-
-  const track = useMemo(() => [...reviews, ...reviews.slice(0, 3)], [reviews]);
-
-  const [docPage, setDocPage] = useState(0);
-  const docPages = useMemo(() => {
-    const pages = [];
-    for (let i = 0; i < dokumentasi.length; i += 3) pages.push(dokumentasi.slice(i, i + 3));
-    return pages;
-  }, [dokumentasi]);
-  const safeDocPage = Math.min(docPage, Math.max(0, docPages.length - 1));
-  const docPageItems = docPages[safeDocPage] || [];
-
-  useEffect(() => {
-    if (isPaused || total === 0) return undefined;
-    const timer = setInterval(() => {
-      setTransitionEnabled(true);
-      setActiveIndex((current) => current + 1);
-    }, 3500);
-    return () => clearInterval(timer);
-  }, [isPaused, total]);
-
-  useEffect(() => {
-    if (activeIndex < total) return undefined;
-    const timer = setTimeout(() => {
-      setTransitionEnabled(false);
-      setActiveIndex(0);
-      window.requestAnimationFrame(() => setTransitionEnabled(true));
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [activeIndex, total]);
+  const docRemainder = dokumentasi.length % 3;
+  const marqueeSet =
+    reviews.length === 0
+      ? []
+      : Array.from(
+          { length: Math.max(1, Math.ceil(4 / reviews.length)) },
+          () => reviews,
+        ).flat();
+  const marqueeReviews = [...marqueeSet, ...marqueeSet];
 
   useEffect(() => {
     if (route?.hash !== '#bantuan') return;
@@ -300,61 +304,32 @@ export default function Home({ route, navigate }) {
         id="testimoni"
         aria-labelledby="testimoni-title"
       >
-        <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="testimoni-title" className="text-2xl font-semibold tracking-tight">
-              Testimoni
-            </h2>
-            <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-quiet">
-              Dokumentasi hasil pengerjaan servis dan konveksi beserta pengalaman pelanggan.
-            </p>
-          </div>
-          {docPages.length > 1 ? (
-            <div className="flex items-center gap-2">
-              <span className="mr-1 font-mono text-xs tabular-nums text-quiet">
-                {safeDocPage + 1} / {docPages.length}
-              </span>
-              <button
-                type="button"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-surface text-ink transition-colors hover:border-ink/35 disabled:opacity-40"
-                onClick={() => setDocPage((current) => Math.max(0, current - 1))}
-                disabled={safeDocPage === 0}
-                aria-label="Dokumentasi sebelumnya"
-              >
-                <ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-surface text-ink transition-colors hover:border-ink/35 disabled:opacity-40"
-                onClick={() =>
-                  setDocPage((current) => Math.min(docPages.length - 1, current + 1))
-                }
-                disabled={safeDocPage >= docPages.length - 1}
-                aria-label="Dokumentasi berikutnya"
-              >
-                <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </div>
-          ) : null}
+        <header className="mb-4">
+          <h2 id="testimoni-title" className="text-2xl font-semibold tracking-tight">
+            Testimoni
+          </h2>
+          <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-quiet">
+            Dokumentasi hasil pengerjaan servis dan konveksi beserta pengalaman pelanggan.
+          </p>
         </header>
 
-        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
-          {docPageItems.map((item) => (
-            <article
-              key={item.id}
-              className="flex flex-1 flex-col justify-between rounded-xl border border-hairline bg-surface p-2"
-            >
-              <TestimoniPhoto item={item} />
-              <div className="flex flex-1 flex-col px-1.5 pb-2 pt-3.5">
-                <h3 className="text-base font-medium leading-snug tracking-tight">{item.title}</h3>
-                <blockquote className="mt-2 text-sm leading-relaxed">“{item.quote}”</blockquote>
-                <p className="mt-auto pt-3 truncate text-xs leading-snug text-quiet">
-                  {item.lane} selesai
-                  {item.date ? ` · ${item.date}` : ''}
-                </p>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          {dokumentasi.map((item, index) => {
+            const isWide = docRemainder === 1 && index === dokumentasi.length - 1;
+            const isHalfWide = docRemainder === 2 && index === dokumentasi.length - 2;
+            return (
+              <div
+                key={item.id}
+                className={cn(
+                  'min-w-0',
+                  isWide && 'md:col-span-3',
+                  isHalfWide && 'md:col-span-2',
+                )}
+              >
+                <TestimoniCard item={item} wide={isWide} />
               </div>
-            </article>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -373,49 +348,41 @@ export default function Home({ route, navigate }) {
           </p>
         </header>
 
-        <div
-          className="home-carousel w-full max-w-full overflow-hidden"
-          role="region"
-          aria-label="Daftar ulasan pelanggan"
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
-          onTouchStart={() => setIsPaused(true)}
-          onTouchEnd={() => setIsPaused(false)}
-          onTouchCancel={() => setIsPaused(false)}
-        >
-          <div
-            className="flex w-max will-change-transform"
-            style={{
-              gap: 'var(--home-gap)',
-              transform: `translateX(calc(-${activeIndex} * (var(--home-card-w) + var(--home-gap))))`,
-              transition: transitionEnabled
-                ? 'transform 450ms cubic-bezier(0.2, 0, 0, 1)'
-                : 'none',
-            }}
-          >
-            {track.map((item, index) => (
-              <article
-                key={`${item.id}-${index < total ? 'a' : 'b'}`}
-                className="home-card flex min-h-[190px] min-w-0 flex-col justify-between gap-6 rounded-xl border border-hairline bg-surface p-6"
-                aria-hidden={index >= total ? 'true' : undefined}
-              >
-                <blockquote className="text-base leading-snug">“{item.quote}”</blockquote>
-                <div className="mt-auto flex items-center gap-3">
-                  <span
-                    className="inline-grid h-9 w-9 flex-none place-items-center rounded-full border border-hairline bg-canvas font-mono text-xs font-medium tracking-tight"
-                    aria-hidden="true"
-                  >
-                    {item.initials}
-                  </span>
-                  <div>
-                    <p className="text-[0.9375rem] font-medium leading-snug">{item.name}</p>
-                    <p className="mt-0.5 text-xs leading-snug text-quiet">{item.service}</p>
-                  </div>
-                </div>
-              </article>
-            ))}
+        {reviews.length === 0 ? (
+          <div className="rounded-xl border border-hairline bg-surface p-4 text-sm">
+            Belum ada ulasan pelanggan.
           </div>
-        </div>
+        ) : (
+          <div
+            className="group relative w-full overflow-hidden py-2 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]"
+            role="region"
+            aria-label="Daftar ulasan pelanggan"
+          >
+            <div className="marquee-track flex w-max flex-nowrap gap-5 animate-marquee group-hover:[animation-play-state:paused]">
+              {marqueeReviews.map((item, index) => (
+                <article
+                  key={`${item.id}-${index}`}
+                  className="flex min-h-[200px] w-[320px] shrink-0 flex-col justify-between gap-6 rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] p-5 sm:w-[360px]"
+                  aria-hidden={index >= marqueeSet.length ? 'true' : undefined}
+                >
+                  <blockquote className="text-base leading-snug">“{item.quote}”</blockquote>
+                  <div className="mt-auto flex items-center gap-3">
+                    <span
+                      className="inline-grid h-9 w-9 flex-none place-items-center rounded-full border border-hairline bg-canvas font-mono text-xs font-medium tracking-tight"
+                      aria-hidden="true"
+                    >
+                      {item.initials}
+                    </span>
+                    <div>
+                      <p className="text-[0.9375rem] font-medium leading-snug">{item.name}</p>
+                      <p className="mt-0.5 text-xs leading-snug text-quiet">{item.service}</p>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       <section

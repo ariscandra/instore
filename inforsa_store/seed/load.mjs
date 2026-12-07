@@ -193,7 +193,12 @@ try {
         [
           row.kode_pesanan, row.tanggal_pesan, row.nama_customer, row.no_telepon,
           row.id_layanan, row.perangkat, row.id_slot === '' ? null : row.id_slot,
-          integer(row.jumlah), integer(row.total_harga_rp), row.status,
+          integer(row.jumlah), integer(row.total_harga_rp),
+          row.status === 'Menunggu'
+            ? 'Menunggu Konfirmasi'
+            : row.status === 'Dikonfirmasi'
+              ? 'Diproses'
+              : row.status,
         ],
       );
     }

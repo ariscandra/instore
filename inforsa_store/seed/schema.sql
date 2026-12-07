@@ -45,8 +45,29 @@ CREATE TABLE pesanan (
   id_slot VARCHAR(5) REFERENCES slot_jadwal (id_slot),
   jumlah INTEGER NOT NULL CHECK (jumlah >= 1),
   total_harga_rp INTEGER NOT NULL,
-  status VARCHAR(12) NOT NULL DEFAULT 'Menunggu' CHECK (status IN ('Menunggu', 'Dikonfirmasi', 'Selesai', 'Ditolak')),
+  status VARCHAR(30) NOT NULL DEFAULT 'Menunggu Konfirmasi'
+    CHECK (status IN ('Menunggu Konfirmasi', 'Menunggu Pembayaran DP', 'Diproses', 'Selesai', 'Ditolak')),
+  estimasi_hari INTEGER,
+  catatan_konfirmasi TEXT,
+  harga_final_rp INTEGER,
+  nominal_dp NUMERIC,
+  jumlah_dibayar NUMERIC,
+  bukti_dp_url TEXT,
+  catatan_pembayaran TEXT,
+  waktu_upload_dp TIMESTAMPTZ,
+  dp_terverifikasi BOOLEAN NOT NULL DEFAULT FALSE,
+  alasan_tolak_dp TEXT,
   kalimat TEXT
 );
+
+CREATE TABLE pengaturan_toko (
+  id_pengaturan VARCHAR(20) PRIMARY KEY DEFAULT 'utama',
+  qris_url TEXT,
+  nama_merchant VARCHAR(120) NOT NULL DEFAULT 'INFORSA STORE',
+  rekening_alternatif TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO pengaturan_toko (id_pengaturan) VALUES ('utama');
 
 CREATE UNIQUE INDEX uq_slot_aktif ON pesanan (id_slot) WHERE status <> 'Ditolak';

@@ -31,27 +31,9 @@ export const STAFF_MENU = [
   },
   {
     to: '/dashboard/status',
-    label: 'Papan Status (Semua)',
+    label: 'Papan Status',
     roles: ['admin'],
     icon: Kanban,
-  },
-  {
-    to: '/dashboard/servis',
-    label: 'Papan Servis',
-    roles: ['admin', 'teknisi'],
-    icon: Wrench,
-  },
-  {
-    to: '/dashboard/konveksi',
-    label: 'Papan Konveksi',
-    roles: ['admin', 'konveksi'],
-    icon: Shirt,
-  },
-  {
-    to: '/dashboard/dokumentasi',
-    label: 'Dokumentasi Saya',
-    roles: ['teknisi', 'konveksi'],
-    icon: FileImage,
   },
   {
     to: '/dashboard/testimoni',

@@ -132,8 +132,23 @@ async function createSchema(client) {
       daftar_layanan JSONB,
       file_desain TEXT,
       catatan TEXT,
-      status VARCHAR(20) NOT NULL DEFAULT 'Menunggu'
-        CHECK (status IN ('Menunggu', 'Dikonfirmasi', 'Selesai', 'Ditolak')),
+      tanggal_rencana DATE,
+      sesi_kedatangan VARCHAR(20),
+      catatan_waktu TEXT,
+      jadwal_konfirmasi TEXT,
+      estimasi_hari INTEGER,
+      catatan_konfirmasi TEXT,
+      harga_final_rp INTEGER,
+      nominal_dp NUMERIC,
+      jumlah_dibayar NUMERIC,
+      bukti_dp_url TEXT,
+      catatan_pembayaran TEXT,
+      waktu_upload_dp TIMESTAMPTZ,
+      dp_terverifikasi BOOLEAN NOT NULL DEFAULT FALSE,
+      alasan_tolak_dp TEXT,
+      bahan VARCHAR(40),
+      status VARCHAR(30) NOT NULL DEFAULT 'Menunggu Konfirmasi'
+        CHECK (status IN ('Menunggu Konfirmasi', 'Menunggu Pembayaran DP', 'Diproses', 'Selesai', 'Ditolak')),
       dikonfirmasi_oleh INTEGER REFERENCES admin(id_admin),
       alasan_ditolak TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -149,6 +164,17 @@ async function createSchema(client) {
     CREATE INDEX idx_pesanan_status ON pesanan (status);
     CREATE INDEX idx_pesanan_tanggal ON pesanan (tanggal_pesan);
     CREATE INDEX idx_slot_tanggal ON slot_jadwal (tanggal, jam_mulai);
+
+    CREATE TABLE pengaturan_toko (
+      id_pengaturan VARCHAR(20) PRIMARY KEY DEFAULT 'utama',
+      qris_url TEXT,
+      nama_merchant VARCHAR(120) NOT NULL DEFAULT 'INFORSA STORE',
+      rekening_alternatif TEXT,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    INSERT INTO pengaturan_toko (id_pengaturan)
+    VALUES ('utama');
 
     CREATE TABLE dokumentasi_testimoni (
       id SERIAL PRIMARY KEY,
@@ -267,7 +293,12 @@ async function insertSlot(client, rows) {
 
 async function insertPesanan(client, rows, adminId) {
   for (const row of rows) {
-    const status = row.status;
+    const status =
+      row.status === 'Menunggu'
+        ? 'Menunggu Konfirmasi'
+        : row.status === 'Dikonfirmasi'
+          ? 'Diproses'
+          : row.status;
     const idSlot = toNullable(row.id_slot);
     await client.query(
       `INSERT INTO pesanan
@@ -285,7 +316,7 @@ async function insertPesanan(client, rows, adminId) {
         Number.parseInt(row.jumlah, 10),
         Number.parseInt(row.total_harga_rp, 10),
         status,
-        status === 'Dikonfirmasi' ? adminId : null,
+        status === 'Diproses' ? adminId : null,
       ],
     );
   }
@@ -295,8 +326,8 @@ async function validate(client) {
   const counts = await client.query(`
     SELECT
       (SELECT COUNT(*)::int FROM pesanan) AS pesanan,
-      (SELECT COUNT(*)::int FROM pesanan WHERE status = 'Menunggu') AS menunggu,
-      (SELECT COUNT(*)::int FROM pesanan WHERE status = 'Dikonfirmasi') AS dikonfirmasi,
+      (SELECT COUNT(*)::int FROM pesanan WHERE status = 'Menunggu Konfirmasi') AS menunggu,
+      (SELECT COUNT(*)::int FROM pesanan WHERE status = 'Diproses') AS dikonfirmasi,
       (SELECT COUNT(*)::int FROM pesanan WHERE status = 'Ditolak') AS ditolak,
       (SELECT COUNT(*)::int FROM pesanan p JOIN layanan l ON l.id_layanan = p.id_layanan
         WHERE l.jenis_layanan = 'Servis') AS servis,

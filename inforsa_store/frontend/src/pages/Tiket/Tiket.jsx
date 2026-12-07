@@ -3,11 +3,14 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   Laptop,
   MessageSquareQuote,
+  QrCode,
   Shirt,
   Smartphone,
+  Upload,
 } from 'lucide-react';
 import api, { getApiError, getAssetUrl } from '../../api';
 import { formatJam, formatRupiah, formatTanggalRingkas, parseDetailUkuran } from '../../format';
@@ -22,7 +25,343 @@ function LaneIcon({ jenis, perangkat, size = 20 }) {
   return <Icon size={size} strokeWidth={1.75} aria-hidden="true" />;
 }
 
-function TicketDetails({ pesanan }) {
+const BUKTI_ACCEPT = ['.jpg', '.jpeg', '.png', '.webp'];
+const BUKTI_MAX_BYTES = 5 * 1024 * 1024;
+
+function formatWaktuUpload(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Makassar',
+  }).format(date);
+}
+
+function DpProofCard({ pesanan }) {
+  const proofUrl = getAssetUrl(pesanan.bukti_dp_url);
+  const total = Number(pesanan.harga_final_rp ?? pesanan.total_harga_rp) || 0;
+  const nominalDp = Number(pesanan.nominal_dp) || Math.ceil(total * 0.5);
+
+  return (
+    <section className="mt-6 rounded-2xl border border-hairline bg-surface p-4">
+      <div className="flex items-start gap-2">
+        <CheckCircle2
+          className="mt-0.5 flex-none text-muted"
+          size={20}
+          strokeWidth={1.5}
+          aria-hidden="true"
+        />
+        <div>
+          <h2 className="text-base font-medium leading-snug">Bukti pembayaran DP sudah diterima</h2>
+          <p className="mt-1 text-[0.9375rem] leading-relaxed text-quiet">
+            Sedang diperiksa oleh Admin. Status akan berubah menjadi Diproses setelah bukti
+            pembayaran cocok.
+          </p>
+        </div>
+      </div>
+
+      <dl className="mt-4 grid gap-3 border-t border-hairline pt-3 sm:grid-cols-2">
+        <div>
+          <dt className="text-xs font-medium leading-snug text-muted">Total Biaya</dt>
+          <dd className="mt-0.5 font-mono text-base font-medium tabular-nums">
+            {formatRupiah(total)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs font-medium leading-snug text-muted">Nominal DP Minimal 50%</dt>
+          <dd className="mt-0.5 font-mono text-base font-medium tabular-nums">
+            {formatRupiah(nominalDp)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs font-medium leading-snug text-muted">Nominal Ditransfer</dt>
+          <dd className="mt-0.5 font-mono text-base font-medium tabular-nums">
+            {formatRupiah(pesanan.jumlah_dibayar)}
+          </dd>
+        </div>
+        {pesanan.waktu_upload_dp ? (
+          <div>
+            <dt className="text-xs font-medium leading-snug text-muted">Waktu Unggah</dt>
+            <dd className="mt-0.5 text-[0.9375rem] leading-relaxed">
+              {formatWaktuUpload(pesanan.waktu_upload_dp)}
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+
+      {pesanan.catatan_pembayaran ? (
+        <p className="mt-3 border-t border-hairline pt-3 text-[0.9375rem] leading-relaxed">
+          Catatan: {pesanan.catatan_pembayaran}
+        </p>
+      ) : null}
+
+      {proofUrl ? (
+        <div className="mt-3 aspect-[4/3] overflow-hidden rounded-xl border border-hairline bg-canvas">
+          <img
+            className="h-full w-full object-contain"
+            src={proofUrl}
+            alt="Pratinjau bukti pembayaran DP"
+            width={960}
+            height={720}
+            loading="lazy"
+          />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function QrisPaymentCard({ pesanan, qrisSettings, onRefresh }) {
+  const total = Number(pesanan.harga_final_rp ?? pesanan.total_harga_rp) || 0;
+  const nominalDp = Number(pesanan.nominal_dp) || Math.ceil(total * 0.5);
+  const qrisUrl = getAssetUrl(qrisSettings?.qris_url || '');
+  const [nominal, setNominal] = useState(String(nominalDp));
+  const [catatan, setCatatan] = useState('');
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+
+  function handleFile(event) {
+    const picked = event.target.files?.[0] || null;
+    if (!picked) {
+      setFile(null);
+      if (preview) URL.revokeObjectURL(preview);
+      setPreview('');
+      return;
+    }
+    const dotIndex = picked.name.lastIndexOf('.');
+    const ext = dotIndex >= 0 ? picked.name.slice(dotIndex).toLowerCase() : '';
+    if (!BUKTI_ACCEPT.includes(ext)) {
+      setError('Format bukti tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.');
+      event.target.value = '';
+      setFile(null);
+      return;
+    }
+    if (picked.size > BUKTI_MAX_BYTES) {
+      setError('Ukuran bukti pembayaran maksimal 5 MB.');
+      event.target.value = '';
+      setFile(null);
+      return;
+    }
+    if (preview) URL.revokeObjectURL(preview);
+    setPreview(URL.createObjectURL(picked));
+    setFile(picked);
+    setError('');
+  }
+
+  async function submitPayment(event) {
+    event.preventDefault();
+    if (saving) return;
+
+    const nominalValue = Number(nominal);
+    if (!Number.isFinite(nominalValue) || nominalValue < nominalDp) {
+      setError(`Nominal transfer minimal ${formatRupiah(nominalDp)} (DP 50%).`);
+      return;
+    }
+    if (!file) {
+      setError('Unggah foto atau screenshot bukti pembayaran.');
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    try {
+      const formData = new FormData();
+      formData.append('nominal_transfer', String(Math.round(nominalValue)));
+      formData.append('metode', 'QRIS');
+      if (catatan.trim()) formData.append('catatan_pembayaran', catatan.trim());
+      formData.append('bukti_bayar', file);
+      await api.post(
+        `/pesanan/${encodeURIComponent(pesanan.kode_pesanan)}/pembayaran`,
+        formData,
+        { headers: { 'Content-Type': 'multipart/form-data' } },
+      );
+      await onRefresh?.();
+    } catch (requestError) {
+      setError(getApiError(requestError, 'Bukti pembayaran gagal dikirim.'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section
+      className="mt-6 rounded-2xl border border-hairline bg-surface p-4"
+      aria-labelledby="dp-payment-title"
+    >
+      <div className="flex items-start gap-2">
+        <QrCode size={20} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 flex-none" />
+        <div>
+          <h2 id="dp-payment-title" className="text-base font-medium leading-snug">
+            Pembayaran DP Konveksi
+          </h2>
+          <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted">
+            Pindai QRIS, transfer DP minimal 50%, lalu unggah bukti pembayaran di bawah.
+          </p>
+        </div>
+      </div>
+
+      {pesanan.alasan_tolak_dp ? (
+        <p className="mt-3 rounded-xl border border-hairline bg-canvas px-3 py-2 text-sm leading-relaxed">
+          Bukti sebelumnya ditolak Admin: {pesanan.alasan_tolak_dp}. Silakan unggah ulang.
+        </p>
+      ) : null}
+
+      <dl className="mt-4 grid gap-3 border-y border-hairline py-3 sm:grid-cols-2">
+        <div>
+          <dt className="text-xs font-medium leading-snug text-muted">Total Biaya</dt>
+          <dd className="mt-0.5 font-mono text-xl font-semibold tabular-nums">
+            {formatRupiah(total)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs font-medium leading-snug text-muted">Nominal DP Minimal 50%</dt>
+          <dd className="mt-0.5 font-mono text-xl font-semibold tabular-nums">
+            {formatRupiah(nominalDp)}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:items-start">
+        <div>
+          <div className="overflow-hidden rounded-xl border border-hairline bg-canvas p-2">
+            {qrisUrl ? (
+              <img
+                className="mx-auto block h-auto w-full max-w-[280px]"
+                src={qrisUrl}
+                alt={`QRIS ${qrisSettings?.nama_merchant || 'INFORSA STORE'}`}
+                width={720}
+                height={720}
+                loading="lazy"
+              />
+            ) : (
+              <p className="p-4 text-center text-sm text-muted">QRIS belum tersedia.</p>
+            )}
+          </div>
+          <p className="mt-2 text-center text-[0.8125rem] font-medium leading-snug">
+            {qrisSettings?.nama_merchant || 'INFORSA STORE'}
+          </p>
+          {qrisSettings?.qris_placeholder ? (
+            <p className="mt-1 text-center text-xs leading-relaxed text-muted">
+              Gambar QRIS masih placeholder. Hubungi Admin untuk QRIS resmi.
+            </p>
+          ) : null}
+          {qrisUrl ? (
+            <p className="mt-1 text-center text-xs leading-relaxed">
+              <a
+                className="font-medium underline underline-offset-4"
+                href={qrisUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Perbesar / unduh QRIS
+              </a>
+            </p>
+          ) : null}
+          {qrisSettings?.rekening_alternatif ? (
+            <p className="mt-2 rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs leading-relaxed text-quiet">
+              Rekening alternatif: {qrisSettings.rekening_alternatif}
+            </p>
+          ) : null}
+        </div>
+
+        <form onSubmit={submitPayment} className="grid gap-3" noValidate>
+          <div>
+            <Label htmlFor="nominal-transfer">Nominal yang Ditransfer</Label>
+            <Input
+              id="nominal-transfer"
+              type="number"
+              min={nominalDp}
+              step={1}
+              inputMode="numeric"
+              value={nominal}
+              onChange={(event) => {
+                setNominal(event.target.value);
+                if (error) setError('');
+              }}
+            />
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+              Minimal {formatRupiah(nominalDp)}. Nominal sudah terisi DP 50%.
+            </p>
+          </div>
+
+          <div>
+            <Label htmlFor="catatan-pembayaran">Catatan Pembayaran (opsional)</Label>
+            <Textarea
+              id="catatan-pembayaran"
+              rows={2}
+              maxLength={300}
+              placeholder="Contoh: transfer dari rekening a.n. Budi"
+              value={catatan}
+              onChange={(event) => setCatatan(event.target.value)}
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="bukti-bayar">Foto / Screenshot Bukti Pembayaran</Label>
+            <label
+              className="flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-hairline bg-canvas p-4 text-center text-muted transition-colors hover:border-ink/35 hover:text-ink"
+              htmlFor="bukti-bayar"
+            >
+              <Upload size={20} strokeWidth={1.75} aria-hidden="true" />
+              <span className="text-sm font-medium">
+                {file ? file.name : 'Pilih bukti pembayaran'}
+              </span>
+              <span className="text-[0.8125rem] leading-relaxed">
+                JPG, JPEG, PNG, WEBP · maks 5 MB
+              </span>
+              <input
+                id="bukti-bayar"
+                className="sr-only"
+                type="file"
+                accept={BUKTI_ACCEPT.join(',')}
+                onChange={handleFile}
+              />
+            </label>
+            {preview ? (
+              <div className="mt-2 aspect-[4/3] overflow-hidden rounded-xl border border-hairline bg-canvas">
+                <img
+                  className="h-full w-full object-contain"
+                  src={preview}
+                  alt="Pratinjau bukti pembayaran"
+                  width={960}
+                  height={720}
+                />
+              </div>
+            ) : null}
+          </div>
+
+          {error ? (
+            <p className="text-sm font-medium text-red-500" role="alert">
+              {error}
+            </p>
+          ) : null}
+
+          <Button type="submit" variant="specular" disabled={saving}>
+            {saving ? 'Mengirim...' : 'Kirim Bukti Pembayaran'}
+          </Button>
+          <p className="inline-flex items-start gap-1.5 text-xs leading-relaxed text-muted">
+            <Clock size={14} strokeWidth={1.75} aria-hidden="true" className="mt-0.5 flex-none" />
+            Admin memeriksa bukti pembayaran pada jam kerja.
+          </p>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+
+function TicketDetails({ pesanan, qrisSettings, onRefresh }) {
   const [copyState, setCopyState] = useState('idle');
   const timerRef = useRef(null);
   const code = pesanan?.kode_pesanan || '';
@@ -254,16 +593,42 @@ function TicketDetails({ pesanan }) {
       <div className="mt-6 flex flex-wrap items-end justify-between gap-3 border-t border-hairline pt-4">
         <div>
           <p className="text-xs font-medium leading-snug text-muted">
-            {totalIsStarting ? 'Mulai dari' : 'Total Estimasi'}
+            {totalIsStarting && !pesanan.harga_final_rp ? 'Mulai dari' : 'Total Biaya'}
           </p>
           <p className="mt-0.5 font-mono text-xl font-medium tabular-nums">
-            {formatRupiah(pesanan.total_harga_rp)}
+            {formatRupiah(pesanan.harga_final_rp ?? pesanan.total_harga_rp)}
           </p>
         </div>
         <p className="max-w-[22rem] text-[0.8125rem] leading-snug text-muted">
           Simpan kode ini untuk mengecek status pesanan di loket.
         </p>
       </div>
+
+      {pesanan.estimasi_hari ? (
+        <p className="mt-3 inline-flex items-center gap-2 rounded-xl border border-hairline bg-canvas px-3 py-2 text-[0.9375rem] font-medium leading-relaxed">
+          <Clock size={16} strokeWidth={1.75} aria-hidden="true" className="flex-none" />
+          Estimasi selesai: ± {pesanan.estimasi_hari} hari kerja
+        </p>
+      ) : null}
+
+      {pesanan.dp_terverifikasi ? (
+        <p className="mt-3 inline-flex items-center gap-2 rounded-xl border border-hairline bg-canvas px-3 py-2 text-[0.9375rem] font-medium leading-relaxed">
+          <CheckCircle2 size={16} strokeWidth={1.75} aria-hidden="true" className="flex-none" />
+          DP sudah terverifikasi. Pesanan sedang diproses.
+        </p>
+      ) : null}
+
+      {pesanan.status === 'Menunggu Pembayaran DP' ? (
+        pesanan.bukti_dp_url ? (
+          <DpProofCard pesanan={pesanan} />
+        ) : (
+          <QrisPaymentCard
+            pesanan={pesanan}
+            qrisSettings={qrisSettings}
+            onRefresh={onRefresh}
+          />
+        )
+      ) : null}
 
       {pesanan.status === 'Selesai' ? (
         pesanan.sudah_diulas || pesanan.ulasan ? (
@@ -423,8 +788,25 @@ export default function Tiket({ route, navigate, mode = 'ticket' }) {
 
   const [code, setCode] = useState(kodeFromRoute);
   const [pesanan, setPesanan] = useState(null);
+  const [qrisSettings, setQrisSettings] = useState(null);
   const [loading, setLoading] = useState(Boolean(kodeFromRoute));
   const [error, setError] = useState('');
+
+  const needsQris = pesanan?.status === 'Menunggu Pembayaran DP' && !pesanan?.bukti_dp_url;
+
+  useEffect(() => {
+    if (!needsQris) return undefined;
+    let alive = true;
+    api
+      .get('/pengaturan/qris')
+      .then((response) => {
+        if (alive) setQrisSettings(response.data);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [needsQris]);
 
   async function fetchOrder(targetCode) {
     const normalized = String(targetCode ?? '').trim().toUpperCase();
@@ -544,14 +926,22 @@ export default function Tiket({ route, navigate, mode = 'ticket' }) {
 
                 {pesanan ? (
                   <div className="mt-6 border-t border-hairline pt-6">
-                    <TicketDetails pesanan={pesanan} />
+                    <TicketDetails
+                      pesanan={pesanan}
+                      qrisSettings={qrisSettings}
+                      onRefresh={() => fetchOrder(pesanan.kode_pesanan)}
+                    />
                   </div>
                 ) : null}
               </>
             ) : loading ? (
               <p className="text-sm text-muted">Memuat tiket pesanan...</p>
             ) : pesanan ? (
-              <TicketDetails pesanan={pesanan} />
+              <TicketDetails
+                pesanan={pesanan}
+                qrisSettings={qrisSettings}
+                onRefresh={() => fetchOrder(pesanan.kode_pesanan)}
+              />
             ) : (
               <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 p-4 text-center">
                 <h1 className="text-base font-medium">Tiket tidak ditemukan</h1>

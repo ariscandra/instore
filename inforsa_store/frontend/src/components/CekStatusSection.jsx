@@ -7,7 +7,13 @@ import { Button } from './ui/button';
 import { Card } from './ui/card';
 import { Input } from './ui/input';
 
-const STATUSES = ['Menunggu', 'Dikonfirmasi', 'Selesai', 'Ditolak'];
+const STATUSES = [
+  'Menunggu Konfirmasi',
+  'Menunggu Pembayaran DP',
+  'Diproses',
+  'Selesai',
+  'Ditolak',
+];
 
 function getServiceNames(order) {
   const listed = Array.isArray(order?.daftar_layanan)
@@ -143,7 +149,7 @@ export default function CekStatusSection({ navigate }) {
                     {result.kode_pesanan}
                   </p>
                   <Badge variant="neutral" dot>
-                    {STATUSES.includes(result.status) ? result.status : 'Menunggu'}
+                    {STATUSES.includes(result.status) ? result.status : 'Menunggu Konfirmasi'}
                   </Badge>
                 </div>
 

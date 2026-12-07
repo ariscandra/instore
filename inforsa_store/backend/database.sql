@@ -78,9 +78,19 @@ CREATE TABLE IF NOT EXISTS pesanan (
   sesi_kedatangan VARCHAR(20),
   catatan_waktu TEXT,
   jadwal_konfirmasi TEXT,
+  estimasi_hari INTEGER,
+  catatan_konfirmasi TEXT,
+  harga_final_rp INTEGER,
+  nominal_dp NUMERIC,
+  jumlah_dibayar NUMERIC,
+  bukti_dp_url TEXT,
+  catatan_pembayaran TEXT,
+  waktu_upload_dp TIMESTAMPTZ,
+  dp_terverifikasi BOOLEAN NOT NULL DEFAULT FALSE,
+  alasan_tolak_dp TEXT,
   bahan VARCHAR(40),
-  status VARCHAR(20) NOT NULL DEFAULT 'Menunggu'
-    CHECK (status IN ('Menunggu', 'Dikonfirmasi', 'Selesai', 'Ditolak')),
+  status VARCHAR(30) NOT NULL DEFAULT 'Menunggu Konfirmasi'
+    CHECK (status IN ('Menunggu Konfirmasi', 'Menunggu Pembayaran DP', 'Diproses', 'Selesai', 'Ditolak')),
   dikonfirmasi_oleh INTEGER REFERENCES admin(id_admin),
   alasan_ditolak TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -95,7 +105,38 @@ ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS tanggal_rencana DATE;
 ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS sesi_kedatangan VARCHAR(20);
 ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS catatan_waktu TEXT;
 ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS jadwal_konfirmasi TEXT;
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS estimasi_hari INTEGER;
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS catatan_konfirmasi TEXT;
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS harga_final_rp INTEGER;
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS nominal_dp NUMERIC;
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS jumlah_dibayar NUMERIC;
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS bukti_dp_url TEXT;
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS catatan_pembayaran TEXT;
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS waktu_upload_dp TIMESTAMPTZ;
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS dp_terverifikasi BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS alasan_tolak_dp TEXT;
 ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS bahan VARCHAR(40);
+
+ALTER TABLE pesanan DROP CONSTRAINT IF EXISTS pesanan_status_check;
+ALTER TABLE pesanan ALTER COLUMN status TYPE VARCHAR(30);
+ALTER TABLE pesanan ALTER COLUMN status SET DEFAULT 'Menunggu Konfirmasi';
+UPDATE pesanan SET status = 'Menunggu Konfirmasi' WHERE status = 'Menunggu';
+UPDATE pesanan SET status = 'Diproses' WHERE status = 'Dikonfirmasi';
+ALTER TABLE pesanan
+  ADD CONSTRAINT pesanan_status_check
+  CHECK (status IN ('Menunggu Konfirmasi', 'Menunggu Pembayaran DP', 'Diproses', 'Selesai', 'Ditolak'));
+
+CREATE TABLE IF NOT EXISTS pengaturan_toko (
+  id_pengaturan VARCHAR(20) PRIMARY KEY DEFAULT 'utama',
+  qris_url TEXT,
+  nama_merchant VARCHAR(120) NOT NULL DEFAULT 'INFORSA STORE',
+  rekening_alternatif TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO pengaturan_toko (id_pengaturan)
+VALUES ('utama')
+ON CONFLICT (id_pengaturan) DO NOTHING;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_slot_aktif
   ON pesanan (id_slot)

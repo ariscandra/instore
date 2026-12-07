@@ -25,8 +25,13 @@ const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '8h';
 const UPLOAD_ROOT = path.join(__dirname, 'uploads');
 const UPLOAD_DESAIN_DIR = path.join(UPLOAD_ROOT, 'desain');
 const UPLOAD_TESTIMONI_DIR = path.join(UPLOAD_ROOT, 'testimoni');
+const UPLOAD_QRIS_DIR = path.join(UPLOAD_ROOT, 'qris');
+const UPLOAD_BUKTI_DIR = path.join(UPLOAD_ROOT, 'bukti');
 const MAX_DESAIN_BYTES = 15 * 1024 * 1024;
 const MAX_TESTIMONI_BYTES = 5 * 1024 * 1024;
+const MAX_BUKTI_BYTES = 5 * 1024 * 1024;
+const QRIS_PLACEHOLDER_PATH = path.join(UPLOAD_QRIS_DIR, 'qris-placeholder.svg');
+const QRIS_PLACEHOLDER_URL = '/uploads/qris/qris-placeholder.svg';
 const ALLOWED_DESAIN_EXT = new Set([
   '.png',
   '.jpg',
@@ -40,6 +45,18 @@ const ALLOWED_DESAIN_EXT = new Set([
   '.zip',
 ]);
 const ALLOWED_TESTIMONI_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const ALLOWED_BUKTI_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const QRIS_PLACEHOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720" role="img" aria-label="Placeholder QRIS INFORSA STORE">
+  <rect width="720" height="720" fill="#FAFAF8"/>
+  <rect x="48" y="48" width="624" height="624" rx="24" fill="none" stroke="#0c0a08" stroke-opacity="0.12" stroke-width="2"/>
+  <rect x="92" y="92" width="536" height="340" rx="16" fill="#F4F2EF" stroke="#0c0a08" stroke-opacity="0.12"/>
+  <text x="360" y="250" text-anchor="middle" font-family="Arial, sans-serif" font-size="34" font-weight="600" fill="#0c0a08">QRIS belum diunggah</text>
+  <text x="360" y="300" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" fill="#5f5f5f">Admin INFORSA STORE belum mengganti gambar ini.</text>
+  <text x="360" y="342" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" fill="#5f5f5f">Hubungi Admin untuk memperoleh QRIS resmi.</text>
+  <text x="360" y="540" text-anchor="middle" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="#0c0a08">INFORSA STORE</text>
+  <text x="360" y="582" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#5f5f5f">Placeholder, bukan kode pembayaran aktif</text>
+</svg>
+`;
 const SIZE_KEYS = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'XXXXL'];
 const JUMBO_SURCHARGE_STEP = 10000;
 const SESI_KEDATANGAN = ['Pagi', 'Siang', 'Sore'];
@@ -55,6 +72,11 @@ const PDH_BASE_PRICE = {
 
 fs.mkdirSync(UPLOAD_DESAIN_DIR, { recursive: true });
 fs.mkdirSync(UPLOAD_TESTIMONI_DIR, { recursive: true });
+fs.mkdirSync(UPLOAD_QRIS_DIR, { recursive: true });
+fs.mkdirSync(UPLOAD_BUKTI_DIR, { recursive: true });
+if (!fs.existsSync(QRIS_PLACEHOLDER_PATH)) {
+  fs.writeFileSync(QRIS_PLACEHOLDER_PATH, QRIS_PLACEHOLDER_SVG, 'utf8');
+}
 
 const uploadDesain = multer({
   storage: multer.diskStorage({
@@ -98,6 +120,33 @@ const uploadTestimoni = multer({
   },
 });
 
+function createImageUpload(dir, maxBytes, label) {
+  return multer({
+    storage: multer.diskStorage({
+      destination: (req, file, cb) => cb(null, dir),
+      filename: (req, file, cb) => {
+        const ext = path.extname(file.originalname).toLowerCase();
+        cb(null, `${Date.now()}-${crypto.randomUUID()}${ext}`);
+      },
+    }),
+    limits: { fileSize: maxBytes, files: 1 },
+    fileFilter: (req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase();
+      if (!ALLOWED_BUKTI_EXT.has(ext)) {
+        const error = new Error(
+          `Format ${label} tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.`,
+        );
+        error.status = 400;
+        return cb(error);
+      }
+      return cb(null, true);
+    },
+  });
+}
+
+const uploadQris = createImageUpload(UPLOAD_QRIS_DIR, MAX_BUKTI_BYTES, 'gambar QRIS');
+const uploadBukti = createImageUpload(UPLOAD_BUKTI_DIR, MAX_BUKTI_BYTES, 'bukti pembayaran');
+
 app.use(cors());
 app.use(express.json({ limit: '200kb' }));
 app.use('/uploads', express.static(UPLOAD_ROOT));
@@ -115,6 +164,40 @@ function ensureSchema() {
         ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS jadwal_konfirmasi TEXT;
         ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS bahan VARCHAR(40);
         ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS email_pelanggan VARCHAR(120);
+        ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS estimasi_hari INTEGER;
+        ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS catatan_konfirmasi TEXT;
+        ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS harga_final_rp INTEGER;
+        ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS nominal_dp NUMERIC;
+        ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS jumlah_dibayar NUMERIC;
+        ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS bukti_dp_url TEXT;
+        ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS catatan_pembayaran TEXT;
+        ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS waktu_upload_dp TIMESTAMPTZ;
+        ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS dp_terverifikasi BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS alasan_tolak_dp TEXT;
+
+        ALTER TABLE pesanan DROP CONSTRAINT IF EXISTS pesanan_status_check;
+        ALTER TABLE pesanan ALTER COLUMN status TYPE VARCHAR(30);
+        ALTER TABLE pesanan ALTER COLUMN status SET DEFAULT 'Menunggu Konfirmasi';
+
+        UPDATE pesanan SET status = 'Menunggu Konfirmasi' WHERE status = 'Menunggu';
+        UPDATE pesanan SET status = 'Diproses' WHERE status = 'Dikonfirmasi';
+        UPDATE pesanan SET status = 'Menunggu Konfirmasi' WHERE status IS NULL OR status = '';
+
+        ALTER TABLE pesanan
+          ADD CONSTRAINT pesanan_status_check
+          CHECK (status IN ('Menunggu Konfirmasi', 'Menunggu Pembayaran DP', 'Diproses', 'Selesai', 'Ditolak'));
+
+        CREATE TABLE IF NOT EXISTS pengaturan_toko (
+          id_pengaturan VARCHAR(20) PRIMARY KEY DEFAULT 'utama',
+          qris_url TEXT,
+          nama_merchant VARCHAR(120) NOT NULL DEFAULT 'INFORSA STORE',
+          rekening_alternatif TEXT,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+
+        INSERT INTO pengaturan_toko (id_pengaturan)
+        VALUES ('utama')
+        ON CONFLICT (id_pengaturan) DO NOTHING;
 
         ALTER TABLE admin ADD COLUMN IF NOT EXISTS nama VARCHAR(80);
 
@@ -187,7 +270,17 @@ app.use('/api/v1', async (req, res, next) => {
   }
 });
 
-const ALLOWED_STATUS = ['Menunggu', 'Dikonfirmasi', 'Selesai', 'Ditolak'];
+const ALLOWED_STATUS = [
+  'Menunggu Konfirmasi',
+  'Menunggu Pembayaran DP',
+  'Diproses',
+  'Selesai',
+  'Ditolak',
+];
+const STATUS_ALIASES = new Map([
+  ['Menunggu', 'Menunggu Konfirmasi'],
+  ['Dikonfirmasi', 'Diproses'],
+]);
 const ALLOWED_PERANGKAT = ['Handphone', 'Laptop'];
 const STAFF_ROLES = ['admin', 'teknisi', 'konveksi'];
 const SLOT_TIMES = ['09:00', '10:00', '11:00', '13:00', '15:00', '16:00'];
@@ -312,7 +405,7 @@ async function sendCustomerTicketEmail(order) {
       `Layanan: ${order.nama_layanan} (${order.jenis_layanan})`,
       `Jumlah: ${order.jumlah} pcs`,
       `Total Estimasi: ${formatEmailRupiah(order.total_harga_rp)}`,
-      `Status: ${order.status || 'Menunggu'}`,
+      `Status: ${order.status || 'Menunggu Konfirmasi'}`,
       '',
       'Simpan kode tiket ini. Pantau status pesanan di halaman Cek Status INFORSA STORE.',
     ];
@@ -364,6 +457,120 @@ async function sendScheduleNotification(order, jadwal) {
   }
 }
 
+async function getQrisSettings() {
+  const result = await pool.query(
+    `SELECT qris_url, nama_merchant, rekening_alternatif, updated_at
+     FROM pengaturan_toko
+     WHERE id_pengaturan = 'utama'`,
+  );
+  const row = result.rows[0] || {};
+  return {
+    qris_url: row.qris_url || QRIS_PLACEHOLDER_URL,
+    qris_placeholder: !row.qris_url,
+    nama_merchant: row.nama_merchant || 'INFORSA STORE',
+    rekening_alternatif: row.rekening_alternatif || '',
+    updated_at: row.updated_at || null,
+  };
+}
+
+function ticketUrl(kodePesanan) {
+  const appUrl = String(process.env.APP_URL || 'http://localhost:5173').replace(/\/+$/, '');
+  return `${appUrl}/tiket?kode=${encodeURIComponent(kodePesanan)}`;
+}
+
+function nominalDpFrom(total) {
+  return Math.ceil((Number(total) || 0) * 0.5);
+}
+
+async function sendCustomerConfirmationEmail(order, extraLines = [], subjectSuffix = '') {
+  try {
+    const transport = getMailTransport();
+    if (!transport || !order?.email_pelanggan) return;
+    const lines = [
+      `Kode Tiket: ${order.kode_pesanan}`,
+      `Nama Pemesan: ${order.nama_customer}`,
+      `Layanan: ${order.nama_layanan} (${order.jenis_layanan})`,
+      `Status: ${order.status}`,
+      '',
+      ...extraLines,
+      '',
+      `Buka tiket: ${ticketUrl(order.kode_pesanan)}`,
+    ];
+    await transport.sendMail({
+      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      to: order.email_pelanggan,
+      subject: `[INFORSA STORE] ${subjectSuffix || 'Pesanan dikonfirmasi'} ${order.kode_pesanan}`,
+      text: lines.filter((line, index, arr) => line !== '' || arr[index - 1] !== '').join('\n'),
+    });
+  } catch (err) {
+    console.error('Email konfirmasi pelanggan gagal:', err.message);
+  }
+}
+
+async function sendKonveksiDpEmail(order, qris) {
+  const total = Number(order.harga_final_rp ?? order.total_harga_rp) || 0;
+  const dp = Number(order.nominal_dp) || nominalDpFrom(total);
+  let sizes = order.detail_ukuran;
+  if (typeof sizes === 'string') {
+    try {
+      sizes = JSON.parse(sizes);
+    } catch {
+      sizes = null;
+    }
+  }
+  const rincian =
+    sizes && typeof sizes === 'object'
+      ? Object.entries(sizes)
+          .filter(([, jumlah]) => Number(jumlah) > 0)
+          .map(([ukuran, jumlah]) => `${ukuran} ${jumlah}`)
+          .join(' · ')
+      : '-';
+  const extra = [
+    `Item: ${order.nama_layanan}`,
+    `Bahan: ${order.bahan || '-'}`,
+    `Rincian Ukuran: ${rincian} (total ${order.jumlah} pcs)`,
+    `Estimasi Pengerjaan: ± ${order.estimasi_hari || '-'} hari kerja`,
+    `Total Harga: ${formatEmailRupiah(total)}`,
+    `Nominal DP Minimal 50%: ${formatEmailRupiah(dp)}`,
+    '',
+    'Pembayaran DP:',
+    `1. Buka ${ticketUrl(order.kode_pesanan)}`,
+    `2. Pindai QRIS ${qris.nama_merchant} pada halaman tiket.`,
+    `3. Unggah foto atau screenshot bukti transfer minimal ${formatEmailRupiah(dp)}.`,
+  ];
+  if (qris.rekening_alternatif) {
+    extra.push(`Rekening alternatif: ${qris.rekening_alternatif}`);
+  }
+
+  try {
+    const transport = getMailTransport();
+    if (!transport || !order?.email_pelanggan) return;
+    const attachments = [];
+    if (qris.qris_url && qris.qris_url.startsWith('/uploads/')) {
+      const localPath = path.join(UPLOAD_ROOT, qris.qris_url.replace(/^\/uploads\//, ''));
+      if (fs.existsSync(localPath)) {
+        attachments.push({ filename: path.basename(localPath), path: localPath });
+      }
+    }
+    await transport.sendMail({
+      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      to: order.email_pelanggan,
+      subject: `[INFORSA STORE] Konfirmasi & DP ${order.kode_pesanan}`,
+      text: [
+        `Kode Tiket: ${order.kode_pesanan}`,
+        `Nama Pemesan: ${order.nama_customer}`,
+        `Status: ${order.status}`,
+        '',
+        ...extra,
+      ].join('\n'),
+      attachments,
+    });
+  } catch (err) {
+    console.error('Email DP konveksi gagal:', err.message);
+  }
+}
+
+
 const PESANAN_SELECT = `
   SELECT
     p.id_pesanan,
@@ -389,6 +596,16 @@ const PESANAN_SELECT = `
     p.sesi_kedatangan,
     p.catatan_waktu,
     p.jadwal_konfirmasi,
+    p.estimasi_hari,
+    p.catatan_konfirmasi,
+    p.harga_final_rp,
+    p.nominal_dp,
+    p.jumlah_dibayar,
+    p.bukti_dp_url,
+    p.catatan_pembayaran,
+    p.waktu_upload_dp,
+    p.dp_terverifikasi,
+    p.alasan_tolak_dp,
     p.created_at,
     l.kode_layanan,
     l.nama_layanan,
@@ -454,32 +671,40 @@ function normalizeTelepon(value) {
   return { value: phone };
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const TEMP_EMAIL_DOMAINS = [
-  '10minutemail.com',
-  '10minutemail.net',
-  'dispostable.com',
-  'emailondeck.com',
-  'fakeinbox.com',
-  'getnada.com',
-  'guerrillamail.com',
-  'guerrillamail.net',
-  'mailcatch.com',
-  'maildrop.cc',
-  'mailinator.com',
-  'mailnesia.com',
-  'mintemail.com',
-  'mohmal.com',
-  'sharklasers.com',
-  'spamgourmet.com',
-  'temp-mail.org',
-  'tempmail.com',
-  'tempmailo.com',
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/;
+const TEMP_EMAIL_KEYWORDS = [
+  '10minutemail',
+  'dispostable',
+  'fakeinbox',
+  'getnada',
+  'guerrillamail',
+  'mailcatch',
+  'maildrop',
+  'mailinator',
+  'mailnesia',
+  'mintemail',
+  'mohmal',
+  'sharklasers',
+  'spamgourmet',
+  'temp-mail',
+  'tempmail',
   'tempr.email',
-  'throwawaymail.com',
-  'trashmail.com',
-  'yopmail.com',
+  'throwawaymail',
+  'trashmail',
+  'yopmail',
 ];
+const TRUSTED_EMAIL_DOMAINS = new Set([
+  'gmail.com',
+  'yahoo.com',
+  'outlook.com',
+  'hotmail.com',
+  'icloud.com',
+  'unmul.ac.id',
+  'student.unmul.ac.id',
+  'ft.unmul.ac.id',
+]);
+const DOMAIN_CHECK_TIMEOUT_MS = 2500;
+const domainCheckCache = new Map();
 
 function normalizeEmail(value) {
   const email = String(value ?? '').trim().toLowerCase();
@@ -488,9 +713,7 @@ function normalizeEmail(value) {
     return { error: 'Format email tidak valid. Contoh: nama@gmail.com.' };
   }
   const domain = email.split('@')[1] || '';
-  const isTemporary = TEMP_EMAIL_DOMAINS.some(
-    (temp) => domain === temp || domain.endsWith(`.${temp}`),
-  );
+  const isTemporary = TEMP_EMAIL_KEYWORDS.some((temp) => domain.includes(temp));
   if (isTemporary) {
     return { error: 'Email sementara tidak diperbolehkan. Gunakan email aktif.' };
   }
@@ -503,7 +726,10 @@ async function hasMxRecord(domain) {
     const records = await Promise.race([
       dns.resolveMx(domain),
       new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('DNS timeout')), 4000);
+        timer = setTimeout(
+          () => reject(new Error('DNS timeout')),
+          DOMAIN_CHECK_TIMEOUT_MS,
+        );
       }),
     ]);
     return Array.isArray(records) && records.length > 0;
@@ -512,6 +738,26 @@ async function hasMxRecord(domain) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function domainAcceptsMail(domain) {
+  if (TRUSTED_EMAIL_DOMAINS.has(domain)) return true;
+  if (domainCheckCache.has(domain)) return domainCheckCache.get(domain);
+
+  const check = (async () => {
+    if (await hasMxRecord(domain)) return true;
+    try {
+      await dns.lookup(domain);
+      return true;
+    } catch (err) {
+      // Jaringan lokal kadang memblokir resolusi. Hanya domain yang benar-benar
+      // tidak terdaftar (ENOTFOUND) yang ditolak.
+      return err?.code !== 'ENOTFOUND';
+    }
+  })();
+
+  domainCheckCache.set(domain, check);
+  return check;
 }
 
 function normalizeJumlah(value) {
@@ -629,10 +875,13 @@ function requireRole(...roles) {
 }
 
 function sanitizeOrderForRole(order, role) {
-  if (role === 'admin') return order;
+  if (role === 'admin' || role === 'konveksi') return order;
   const sanitized = { ...order };
   delete sanitized.total_harga_rp;
   delete sanitized.harga_rp;
+  delete sanitized.harga_final_rp;
+  delete sanitized.nominal_dp;
+  delete sanitized.jumlah_dibayar;
   if (Array.isArray(sanitized.daftar_layanan)) {
     sanitized.daftar_layanan = sanitized.daftar_layanan.map((item) => ({
       id: item?.id,
@@ -1295,13 +1544,13 @@ app.post('/api/v1/dokumentasi', authMiddleware, uploadTestimoni.single('foto'), 
         removeUploaded();
         return sendError(res, 403, `Role ${role} hanya dapat menyelesaikan pesanan ${bidang}.`);
       }
-      if (pesanan.status !== 'Dikonfirmasi') {
+      if (pesanan.status !== 'Diproses') {
         await client.query('ROLLBACK');
         removeUploaded();
         return sendError(
           res,
           400,
-          'Pesanan harus berstatus Dikonfirmasi sebelum ditandai Selesai.',
+          'Pesanan harus berstatus Diproses sebelum ditandai Selesai.',
         );
       }
     }
@@ -1636,8 +1885,9 @@ app.get('/api/v1/pesanan', authMiddleware, async (req, res) => {
       pool.query(`
         SELECT
           COUNT(*)::int AS total,
-          COUNT(*) FILTER (WHERE p.status = 'Menunggu')::int AS menunggu,
-          COUNT(*) FILTER (WHERE p.status = 'Dikonfirmasi')::int AS dikonfirmasi,
+          COUNT(*) FILTER (WHERE p.status = 'Menunggu Konfirmasi')::int AS menunggu,
+          COUNT(*) FILTER (WHERE p.status = 'Menunggu Pembayaran DP')::int AS menunggu_pembayaran,
+          COUNT(*) FILTER (WHERE p.status = 'Diproses')::int AS dikonfirmasi,
           COUNT(*) FILTER (WHERE p.status = 'Selesai')::int AS selesai,
           COUNT(*) FILTER (WHERE p.status = 'Ditolak')::int AS ditolak
         FROM pesanan p
@@ -1705,7 +1955,7 @@ app.post('/api/v1/pesanan', uploadDesain.single('file_desain'), async (req, res)
   const email = normalizeEmail(body.email_pelanggan ?? body.email);
   if (email.error) return fail(400, email.error);
 
-  const emailHasMx = await hasMxRecord(email.domain);
+  const emailHasMx = await domainAcceptsMail(email.domain);
   if (!emailHasMx) {
     return fail(400, 'Alamat email tidak valid atau domain tidak dapat menerima pesan.');
   }
@@ -1942,7 +2192,7 @@ app.post('/api/v1/pesanan', uploadDesain.single('file_desain'), async (req, res)
         (kode_pesanan, tanggal_pesan, nama_customer, no_telepon, email_pelanggan, id_layanan,
          perangkat, id_slot, jumlah, total_harga_rp, detail_ukuran, daftar_layanan,
          file_desain, catatan, status, tanggal_rencana, sesi_kedatangan, catatan_waktu, bahan)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $13, $14, 'Menunggu',
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $13, $14, 'Menunggu Konfirmasi',
          $15, $16, $17, $18)
        RETURNING id_pesanan`,
       [
@@ -1991,9 +2241,15 @@ app.post('/api/v1/pesanan', uploadDesain.single('file_desain'), async (req, res)
 
 app.patch('/api/v1/pesanan/:kode', authMiddleware, async (req, res) => {
   const body = req.body || {};
-  const status = String(body.status ?? '').trim();
+  const rawStatus = String(body.status ?? '').trim();
+  let status = STATUS_ALIASES.get(rawStatus) || rawStatus;
+  if (rawStatus === 'Dikonfirmasi') status = 'Diproses';
   if (!ALLOWED_STATUS.includes(status)) {
-    return sendError(res, 400, 'Status harus Menunggu, Dikonfirmasi, Selesai, atau Ditolak.');
+    return sendError(
+      res,
+      400,
+      'Status harus Menunggu Konfirmasi, Menunggu Pembayaran DP, Diproses, Selesai, atau Ditolak.',
+    );
   }
 
   const kodePesanan = String(req.params.kode ?? '').trim().toUpperCase();
@@ -2020,14 +2276,103 @@ app.patch('/api/v1/pesanan/:kode', authMiddleware, async (req, res) => {
 
     const pesanan = pesananRes.rows[0];
     const isServis = pesanan.jenis_layanan === 'Servis';
+    const isKonveksi = pesanan.jenis_layanan === 'Konveksi';
 
     if (req.user.role === 'teknisi' && !isServis) {
       await client.query('ROLLBACK');
       return sendError(res, 403, 'Role teknisi hanya dapat mengubah pesanan Servis.');
     }
-    if (req.user.role === 'konveksi' && pesanan.jenis_layanan !== 'Konveksi') {
+    if (req.user.role === 'konveksi' && !isKonveksi) {
       await client.query('ROLLBACK');
       return sendError(res, 403, 'Role konveksi hanya dapat mengubah pesanan Konveksi.');
+    }
+
+    if (rawStatus === 'Dikonfirmasi') {
+      status = isKonveksi ? 'Menunggu Pembayaran DP' : 'Diproses';
+    }
+
+    const isConfirmingFromWaiting =
+      ['Menunggu', 'Menunggu Konfirmasi'].includes(pesanan.status) &&
+      status !== 'Ditolak' &&
+      status !== 'Menunggu Konfirmasi';
+    const confirmationTarget =
+      (isServis && status === 'Diproses') ||
+      (isKonveksi && (status === 'Menunggu Pembayaran DP' || status === 'Diproses'));
+
+    let jadwalKonfirmasi = pesanan.jadwal_konfirmasi || null;
+    let estimasiHari = pesanan.estimasi_hari;
+    let catatanKonfirmasi = pesanan.catatan_konfirmasi || null;
+    let hargaFinal = pesanan.harga_final_rp;
+    let nominalDp = pesanan.nominal_dp;
+    let buktiDpUrl = pesanan.bukti_dp_url || null;
+    let jumlahDibayar = pesanan.jumlah_dibayar;
+    let waktuUploadDp = pesanan.waktu_upload_dp || null;
+    let dpTerverifikasi = pesanan.dp_terverifikasi === true;
+    let alasanTolakDp = pesanan.alasan_tolak_dp || null;
+
+    if (confirmationTarget) {
+      const incomingJadwal = String(body.jadwal_konfirmasi ?? body.jadwal ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 200);
+      if (isServis) {
+        if (!incomingJadwal && isConfirmingFromWaiting) {
+          await client.query('ROLLBACK');
+          return sendError(res, 400, 'Isi jam pasti kedatangan atau arahan loket.');
+        }
+        if (incomingJadwal) jadwalKonfirmasi = incomingJadwal;
+      }
+
+      const incomingEstimasi = body.estimasi_hari;
+      const parsedEstimasi = Number(incomingEstimasi);
+      if (incomingEstimasi !== undefined && incomingEstimasi !== null && incomingEstimasi !== '') {
+        if (!Number.isInteger(parsedEstimasi) || parsedEstimasi < 1 || parsedEstimasi > 365) {
+          await client.query('ROLLBACK');
+          return sendError(res, 400, 'Estimasi hari pengerjaan harus bilangan bulat 1 sampai 365.');
+        }
+        estimasiHari = parsedEstimasi;
+      } else if (isConfirmingFromWaiting && !estimasiHari) {
+        await client.query('ROLLBACK');
+        return sendError(res, 400, 'Isi estimasi lama pengerjaan dalam hari.');
+      }
+
+      const incomingCatatan = String(body.catatan_konfirmasi ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 500);
+      if (incomingCatatan) catatanKonfirmasi = incomingCatatan;
+
+      if (isKonveksi) {
+        const incomingFinal = body.harga_final_rp ?? body.total_harga_rp;
+        if (incomingFinal !== undefined && incomingFinal !== null && incomingFinal !== '') {
+          const parsedFinal = Number(incomingFinal);
+          if (!Number.isFinite(parsedFinal) || parsedFinal < 0) {
+            await client.query('ROLLBACK');
+            return sendError(res, 400, 'Harga final harus nominal 0 atau lebih.');
+          }
+          hargaFinal = Math.round(parsedFinal);
+        } else if (hargaFinal === null || hargaFinal === undefined) {
+          hargaFinal = Number(pesanan.total_harga_rp) || 0;
+        }
+        nominalDp = nominalDpFrom(hargaFinal);
+        if (isConfirmingFromWaiting) {
+          buktiDpUrl = null;
+          jumlahDibayar = null;
+          waktuUploadDp = null;
+          dpTerverifikasi = false;
+          alasanTolakDp = null;
+        }
+      }
+    }
+
+    if (
+      isKonveksi &&
+      status === 'Diproses' &&
+      Number(nominalDp) > 0 &&
+      dpTerverifikasi !== true
+    ) {
+      await client.query('ROLLBACK');
+      return sendError(res, 400, 'Verifikasi bukti pembayaran DP terlebih dahulu.');
     }
 
     if (status === 'Selesai') {
@@ -2045,6 +2390,24 @@ app.patch('/api/v1/pesanan/:kode', authMiddleware, async (req, res) => {
           'Unggah dokumentasi pengerjaan terlebih dahulu sebelum menandai pesanan Selesai.',
         );
       }
+      if (isKonveksi && Number(pesanan.nominal_dp) > 0 && !pesanan.dp_terverifikasi) {
+        await client.query('ROLLBACK');
+        return sendError(res, 400, 'Verifikasi bukti pembayaran DP terlebih dahulu.');
+      }
+    }
+
+    if (status === 'Menunggu Konfirmasi') {
+      jadwalKonfirmasi = null;
+      estimasiHari = null;
+      if (isKonveksi) {
+        hargaFinal = null;
+        nominalDp = null;
+        buktiDpUrl = null;
+        jumlahDibayar = null;
+        waktuUploadDp = null;
+        dpTerverifikasi = false;
+        alasanTolakDp = null;
+      }
     }
 
     const alasanDitolak =
@@ -2054,29 +2417,55 @@ app.patch('/api/v1/pesanan/:kode', authMiddleware, async (req, res) => {
             .slice(0, 500) || null
         : null;
 
-    const jadwalKonfirmasi =
-      status === 'Dikonfirmasi'
-        ? String(body.jadwal_konfirmasi ?? body.jadwal ?? '')
-            .replace(/\s+/g, ' ')
-            .trim()
-            .slice(0, 200) || null
-        : status === 'Menunggu'
-          ? null
-          : pesanan.jadwal_konfirmasi || null;
-
     await client.query(
       `UPDATE pesanan
-       SET status = $1, dikonfirmasi_oleh = $2, alasan_ditolak = $4, jadwal_konfirmasi = $5
+       SET status = $1,
+           dikonfirmasi_oleh = $2,
+           alasan_ditolak = $4,
+           jadwal_konfirmasi = $5,
+           estimasi_hari = $6,
+           catatan_konfirmasi = $7,
+           harga_final_rp = $8,
+           nominal_dp = $9,
+           jumlah_dibayar = $10,
+           bukti_dp_url = $11,
+           waktu_upload_dp = $12,
+           dp_terverifikasi = $13,
+           alasan_tolak_dp = $14
        WHERE kode_pesanan = $3`,
-      [status, req.admin.id_admin, kodePesanan, alasanDitolak, jadwalKonfirmasi],
+      [
+        status,
+        req.admin.id_admin,
+        kodePesanan,
+        alasanDitolak,
+        jadwalKonfirmasi,
+        estimasiHari,
+        catatanKonfirmasi,
+        hargaFinal,
+        nominalDp,
+        jumlahDibayar,
+        buktiDpUrl,
+        waktuUploadDp,
+        dpTerverifikasi,
+        alasanTolakDp,
+      ],
     );
 
     const detail = await getPesananByKode(kodePesanan, client);
     await client.query('COMMIT');
     res.json(sanitizeOrderForRole(detail, req.user.role));
 
-    if (status === 'Dikonfirmasi' && jadwalKonfirmasi) {
-      sendScheduleNotification(detail, jadwalKonfirmasi);
+    if (detail && status === 'Diproses' && isServis) {
+      if (jadwalKonfirmasi) sendScheduleNotification(detail, jadwalKonfirmasi);
+      const extra = [];
+      if (jadwalKonfirmasi) extra.push(`Jadwal Kedatangan: ${jadwalKonfirmasi}`);
+      if (detail.estimasi_hari) {
+        extra.push(`Estimasi selesai: ± ${detail.estimasi_hari} hari kerja`);
+      }
+      sendCustomerConfirmationEmail(detail, extra, 'Pesanan servis dikonfirmasi');
+    } else if (detail && status === 'Menunggu Pembayaran DP' && isKonveksi) {
+      const qris = await getQrisSettings();
+      sendKonveksiDpEmail(detail, qris);
     }
   } catch (err) {
     if (begun) await client.query('ROLLBACK').catch(() => {});
@@ -2088,6 +2477,210 @@ app.patch('/api/v1/pesanan/:kode', authMiddleware, async (req, res) => {
     client.release();
   }
 });
+
+app.post(
+  '/api/v1/pesanan/:kode/pembayaran',
+  uploadBukti.single('bukti_bayar'),
+  async (req, res) => {
+    const uploadedFile = req.file || null;
+    const removeUploaded = () => {
+      if (uploadedFile?.path) fs.unlink(uploadedFile.path, () => {});
+    };
+    const fail = (statusCode, message) => {
+      removeUploaded();
+      return sendError(res, statusCode, message);
+    };
+
+    const kodePesanan = String(req.params.kode ?? '').trim().toUpperCase();
+    const metode = String(req.body?.metode ?? 'QRIS').trim();
+    const catatanPembayaran =
+      String(req.body?.catatan_pembayaran ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 300) || null;
+
+    if (!['QRIS', 'Transfer'].includes(metode)) {
+      return fail(400, 'Metode pembayaran harus QRIS atau Transfer.');
+    }
+    if (!uploadedFile) {
+      return fail(400, 'Unggah foto atau screenshot bukti pembayaran.');
+    }
+
+    const client = await pool.connect();
+    let begun = false;
+    try {
+      await client.query('BEGIN');
+      begun = true;
+
+      const pesananRes = await client.query(
+        `SELECT p.*, l.jenis_layanan
+         FROM pesanan p
+         JOIN layanan l ON l.id_layanan = p.id_layanan
+         WHERE p.kode_pesanan = $1
+         FOR UPDATE`,
+        [kodePesanan],
+      );
+      if (pesananRes.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return fail(404, 'Pesanan tidak ditemukan.');
+      }
+
+      const pesanan = pesananRes.rows[0];
+      if (pesanan.jenis_layanan !== 'Konveksi') {
+        await client.query('ROLLBACK');
+        return fail(400, 'Pembayaran DP hanya berlaku untuk pesanan Konveksi.');
+      }
+      if (pesanan.status !== 'Menunggu Pembayaran DP') {
+        await client.query('ROLLBACK');
+        return fail(400, 'Pesanan ini tidak sedang menunggu pembayaran DP.');
+      }
+
+      const total = Number(pesanan.harga_final_rp ?? pesanan.total_harga_rp) || 0;
+      const nominalDp = Number(pesanan.nominal_dp) || nominalDpFrom(total);
+      const nominalTransfer = Number(req.body?.nominal_transfer);
+      if (!Number.isFinite(nominalTransfer) || nominalTransfer < nominalDp) {
+        await client.query('ROLLBACK');
+        return fail(
+          400,
+          `Nominal transfer minimal ${formatEmailRupiah(nominalDp)} (DP 50%).`,
+        );
+      }
+
+      const buktiUrl = `/uploads/bukti/${uploadedFile.filename}`;
+      await client.query(
+        `UPDATE pesanan
+         SET jumlah_dibayar = $1,
+             bukti_dp_url = $2,
+             catatan_pembayaran = $3,
+             waktu_upload_dp = NOW(),
+             dp_terverifikasi = FALSE,
+             alasan_tolak_dp = NULL
+         WHERE kode_pesanan = $4`,
+        [Math.round(nominalTransfer), buktiUrl, catatanPembayaran, kodePesanan],
+      );
+
+      const detail = await getPesananByKode(kodePesanan, client);
+      await client.query('COMMIT');
+      res.json({ ...detail, menunggu_verifikasi_dp: true });
+    } catch (err) {
+      if (begun) await client.query('ROLLBACK').catch(() => {});
+      removeUploaded();
+      res.status(500).json({ error: err.message });
+    } finally {
+      client.release();
+    }
+  },
+);
+
+app.patch(
+  '/api/v1/pesanan/:kode/pembayaran',
+  authMiddleware,
+  requireRole('admin'),
+  async (req, res) => {
+    const kodePesanan = String(req.params.kode ?? '').trim().toUpperCase();
+    const aksi = String(req.body?.aksi ?? '').trim().toLowerCase();
+    const alasan = String(req.body?.alasan ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 300);
+
+    if (!['verifikasi', 'tolak'].includes(aksi)) {
+      return sendError(res, 400, 'Aksi harus verifikasi atau tolak.');
+    }
+    if (aksi === 'tolak' && !alasan) {
+      return sendError(res, 400, 'Isi alasan singkat penolakan bukti DP.');
+    }
+
+    try {
+      const pesanan = await getPesananByKode(kodePesanan);
+      if (!pesanan) return sendError(res, 404, 'Pesanan tidak ditemukan.');
+      if (pesanan.jenis_layanan !== 'Konveksi') {
+        return sendError(res, 400, 'Verifikasi DP hanya berlaku untuk pesanan Konveksi.');
+      }
+      if (!pesanan.bukti_dp_url) {
+        return sendError(res, 400, 'Pelanggan belum mengunggah bukti pembayaran DP.');
+      }
+
+      if (aksi === 'verifikasi') {
+        await pool.query(
+          `UPDATE pesanan
+           SET dp_terverifikasi = TRUE,
+               status = 'Diproses',
+               alasan_tolak_dp = NULL
+           WHERE kode_pesanan = $1`,
+          [kodePesanan],
+        );
+      } else {
+        await pool.query(
+          `UPDATE pesanan
+           SET bukti_dp_url = NULL,
+               jumlah_dibayar = NULL,
+               waktu_upload_dp = NULL,
+               dp_terverifikasi = FALSE,
+               alasan_tolak_dp = $1
+           WHERE kode_pesanan = $2`,
+          [alasan, kodePesanan],
+        );
+      }
+
+      const detail = await getPesananByKode(kodePesanan);
+      res.json(detail);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  },
+);
+
+app.get('/api/v1/pengaturan/qris', async (req, res) => {
+  try {
+    res.json(await getQrisSettings());
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post(
+  '/api/v1/pengaturan/qris',
+  authMiddleware,
+  requireRole('admin'),
+  uploadQris.single('qris'),
+  async (req, res) => {
+    const uploadedFile = req.file || null;
+    const removeUploaded = () => {
+      if (uploadedFile?.path) fs.unlink(uploadedFile.path, () => {});
+    };
+
+    try {
+      const namaMerchant =
+        String(req.body?.nama_merchant ?? '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 120) || 'INFORSA STORE';
+      const rekening = String(req.body?.rekening_alternatif ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 300);
+      const qrisUrl = uploadedFile ? `/uploads/qris/${uploadedFile.filename}` : null;
+
+      await pool.query(
+        `INSERT INTO pengaturan_toko (id_pengaturan, qris_url, nama_merchant, rekening_alternatif, updated_at)
+         VALUES ('utama', $1, $2, $3, NOW())
+         ON CONFLICT (id_pengaturan) DO UPDATE SET
+           qris_url = COALESCE(EXCLUDED.qris_url, pengaturan_toko.qris_url),
+           nama_merchant = EXCLUDED.nama_merchant,
+           rekening_alternatif = EXCLUDED.rekening_alternatif,
+           updated_at = NOW()`,
+        [qrisUrl, namaMerchant, rekening || null],
+      );
+
+      res.json(await getQrisSettings());
+    } catch (err) {
+      removeUploaded();
+      res.status(500).json({ error: err.message });
+    }
+  },
+);
+
 
 app.post('/api/v1/chat', async (req, res) => {
   try {
@@ -2168,10 +2761,11 @@ app.get('/api/v1/statistik/ringkasan', authMiddleware, requireRole('admin'), asy
       pool.query(`
         SELECT
           COUNT(*)::int AS total_orders,
-          COALESCE(SUM(p.total_harga_rp) FILTER (WHERE p.status IN ('Dikonfirmasi', 'Selesai')), 0)::int
+          COALESCE(SUM(COALESCE(p.harga_final_rp, p.total_harga_rp)) FILTER (WHERE p.status IN ('Diproses', 'Selesai')), 0)::int
             AS total_revenue_rp,
-          COUNT(*) FILTER (WHERE p.status = 'Menunggu')::int AS menunggu,
-          COUNT(*) FILTER (WHERE p.status = 'Dikonfirmasi')::int AS dikonfirmasi,
+          COUNT(*) FILTER (WHERE p.status = 'Menunggu Konfirmasi')::int AS menunggu,
+          COUNT(*) FILTER (WHERE p.status = 'Menunggu Pembayaran DP')::int AS menunggu_pembayaran,
+          COUNT(*) FILTER (WHERE p.status = 'Diproses')::int AS dikonfirmasi,
           COUNT(*) FILTER (WHERE p.status = 'Selesai')::int AS selesai,
           COUNT(*) FILTER (WHERE p.status = 'Ditolak')::int AS ditolak
         FROM pesanan p
@@ -2182,7 +2776,7 @@ app.get('/api/v1/statistik/ringkasan', authMiddleware, requireRole('admin'), asy
           l.jenis_layanan,
           l.sub_kategori,
           COUNT(*)::int AS jumlah,
-          COALESCE(SUM(p.total_harga_rp) FILTER (WHERE p.status IN ('Dikonfirmasi', 'Selesai')), 0)::int
+          COALESCE(SUM(COALESCE(p.harga_final_rp, p.total_harga_rp)) FILTER (WHERE p.status IN ('Diproses', 'Selesai')), 0)::int
             AS pendapatan_rp
         FROM pesanan p
         JOIN layanan l ON l.id_layanan = p.id_layanan
@@ -2199,7 +2793,7 @@ app.get('/api/v1/statistik/ringkasan', authMiddleware, requireRole('admin'), asy
             ELSE 'Konveksi Lain'
           END AS lane,
           COUNT(*)::int AS jumlah,
-          COALESCE(SUM(p.total_harga_rp) FILTER (WHERE p.status IN ('Dikonfirmasi', 'Selesai')), 0)::int
+          COALESCE(SUM(COALESCE(p.harga_final_rp, p.total_harga_rp)) FILTER (WHERE p.status IN ('Diproses', 'Selesai')), 0)::int
             AS pendapatan_rp
         FROM pesanan p
         JOIN layanan l ON l.id_layanan = p.id_layanan
@@ -2209,7 +2803,7 @@ app.get('/api/v1/statistik/ringkasan', authMiddleware, requireRole('admin'), asy
         SELECT
           to_char(date_trunc('month', p.tanggal_pesan), 'YYYY-MM') AS bulan,
           COUNT(*)::int AS jumlah,
-          COALESCE(SUM(p.total_harga_rp) FILTER (WHERE p.status IN ('Dikonfirmasi', 'Selesai')), 0)::int
+          COALESCE(SUM(COALESCE(p.harga_final_rp, p.total_harga_rp)) FILTER (WHERE p.status IN ('Diproses', 'Selesai')), 0)::int
             AS pendapatan_rp
         FROM pesanan p
         GROUP BY 1
@@ -2222,7 +2816,7 @@ app.get('/api/v1/statistik/ringkasan', authMiddleware, requireRole('admin'), asy
           l.nama_layanan,
           l.jenis_layanan,
           p.status,
-          p.total_harga_rp,
+          COALESCE(p.harga_final_rp, p.total_harga_rp) AS total_harga_rp,
           to_char(p.tanggal_pesan, 'YYYY-MM-DD') AS tanggal_pesan,
           p.created_at
         FROM pesanan p
@@ -2248,6 +2842,7 @@ app.get('/api/v1/statistik/ringkasan', authMiddleware, requireRole('admin'), asy
       total_orders: summary.total_orders,
       status: {
         menunggu: summary.menunggu,
+        menunggu_pembayaran: summary.menunggu_pembayaran,
         dikonfirmasi: summary.dikonfirmasi,
         selesai: summary.selesai,
         ditolak: summary.ditolak,
@@ -2375,13 +2970,13 @@ app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
 
   if (err instanceof multer.MulterError) {
-    const isFoto = err.field === 'foto';
+    const isFoto = ['foto', 'bukti_bayar', 'qris'].includes(err.field);
     if (err.code === 'LIMIT_FILE_SIZE') {
       return res.status(400).json({
-        error: isFoto ? 'Ukuran foto maksimal 5 MB.' : 'Ukuran file desain maksimal 15 MB.',
+        error: isFoto ? 'Ukuran gambar maksimal 5 MB.' : 'Ukuran file desain maksimal 15 MB.',
       });
     }
-    return res.status(400).json({ error: isFoto ? 'Foto tidak valid.' : 'File desain tidak valid.' });
+    return res.status(400).json({ error: isFoto ? 'Gambar tidak valid.' : 'File desain tidak valid.' });
   }
 
   if (err.status === 400) {

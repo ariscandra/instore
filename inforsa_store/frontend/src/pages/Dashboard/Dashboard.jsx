@@ -72,8 +72,8 @@ export default function Dashboard({ route, navigate }) {
     activePath = '/dashboard/ringkasan';
     content = <OverviewView navigate={navigate} />;
   } else if (normalizedPath === '/dashboard/status' && role === 'admin') {
-    content = <BoardView key="all" scope="all" title="Papan Status (Semua)" showMoney role={role} navigate={navigate} />;
-  } else if (normalizedPath === '/dashboard/servis' && (role === 'admin' || role === 'teknisi')) {
+    content = <BoardView key="all" scope="all" title="Papan Status" showMoney role={role} navigate={navigate} />;
+  } else if (normalizedPath === '/dashboard/servis' && role === 'admin') {
     content = (
       <BoardView
         key="servis"

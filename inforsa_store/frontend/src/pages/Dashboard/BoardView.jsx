@@ -19,10 +19,28 @@ import {
 import { cn } from '../../lib/utils';
 
 const COLUMNS = [
-  { key: 'Menunggu', title: 'Menunggu' },
-  { key: 'Dikonfirmasi', title: 'Dikonfirmasi' },
+  { key: 'Menunggu Konfirmasi', title: 'Menunggu Konfirmasi' },
+  { key: 'Menunggu Pembayaran DP', title: 'Menunggu Pembayaran DP' },
+  { key: 'Diproses', title: 'Diproses' },
   { key: 'Selesai', title: 'Selesai' },
   { key: 'Ditolak', title: 'Ditolak' },
+];
+
+const MONTH_OPTIONS = [
+  'Semua Bulan',
+  'Januari 2027',
+  'Desember 2026',
+  'November 2026',
+  'Oktober 2026',
+  'September 2026',
+  'Agustus 2026',
+  'Juli 2026',
+  'Juni 2026',
+  'Mei 2026',
+  'April 2026',
+  'Maret 2026',
+  'Februari 2026',
+  'Januari 2026',
 ];
 
 const FIELD_FILTERS = [
@@ -39,12 +57,25 @@ const SESI_LABEL = {
   Sore: 'Sore · 15.30–17.30 WITA',
 };
 
-function nextStatus(status) {
-  if (status === 'Menunggu') return 'Dikonfirmasi';
-  if (status === 'Dikonfirmasi') return 'Selesai';
-  if (status === 'Selesai') return 'Dikonfirmasi';
-  if (status === 'Ditolak') return 'Menunggu';
+function nextStatus(order) {
+  const status = order.status;
+  if (status === 'Menunggu Konfirmasi') {
+    return order.jenis_layanan === 'Konveksi' ? 'Menunggu Pembayaran DP' : 'Diproses';
+  }
+  if (status === 'Menunggu Pembayaran DP') return 'Diproses';
+  if (status === 'Diproses') return 'Selesai';
+  if (status === 'Selesai') return 'Diproses';
+  if (status === 'Ditolak') return 'Menunggu Konfirmasi';
   return status;
+}
+
+function dpBadge(order) {
+  if (order.status !== 'Menunggu Pembayaran DP') return null;
+  if (order.bukti_dp_url && !order.dp_terverifikasi) {
+    return { label: 'Bukti DP Masuk (Perlu Cek)', variant: 'outline' };
+  }
+  if (!order.dp_terverifikasi) return { label: 'Belum Bayar DP', variant: 'neutral' };
+  return null;
 }
 
 function rencanaLine(order) {
@@ -61,6 +92,9 @@ function rencanaLine(order) {
 }
 
 function BoardCard({ order, busy, showMoney, onOpen }) {
+  const badge = dpBadge(order);
+  const total = order.harga_final_rp ?? order.total_harga_rp;
+
   return (
     <article
       className="cursor-pointer rounded-xl border border-hairline bg-surface p-3 transition-colors hover:border-ink/30"
@@ -88,11 +122,14 @@ function BoardCard({ order, busy, showMoney, onOpen }) {
       </p>
       <p className="mt-0.5 line-clamp-1 text-xs leading-snug text-muted">
         {order.jenis_layanan} · {order.jumlah} unit
-        {showMoney && order.total_harga_rp !== undefined && order.total_harga_rp !== null
-          ? ` · ${formatRupiah(order.total_harga_rp)}`
-          : ''}
+        {showMoney && total !== undefined && total !== null ? ` · ${formatRupiah(total)}` : ''}
         {busy ? ' · menyimpan…' : ''}
       </p>
+      {badge ? (
+        <Badge variant={badge.variant} className="mt-2" dot>
+          {badge.label}
+        </Badge>
+      ) : null}
     </article>
   );
 }
@@ -113,6 +150,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
   const [searchQuery, setSearchQuery] = useState('');
   const [fieldFilter, setFieldFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('Semua');
+  const [monthFilter, setMonthFilter] = useState('Semua Bulan');
   const [actionKey, setActionKey] = useState('');
   const [notice, setNotice] = useState(null);
   const [dragCol, setDragCol] = useState('');
@@ -123,8 +161,14 @@ export default function BoardView({ scope, title, showMoney = false, role = null
 
   const [confirmTarget, setConfirmTarget] = useState(null);
   const [confirmForm, setConfirmForm] = useState('');
+  const [confirmEstimasi, setConfirmEstimasi] = useState('');
+  const [confirmHarga, setConfirmHarga] = useState('');
+  const [confirmCatatan, setConfirmCatatan] = useState('');
   const [confirmError, setConfirmError] = useState('');
   const [confirming, setConfirming] = useState(false);
+
+  const [dpRejectTarget, setDpRejectTarget] = useState(null);
+  const [dpRejectReason, setDpRejectReason] = useState('');
 
   const [completeTarget, setCompleteTarget] = useState(null);
   const [completeForm, setCompleteForm] = useState({ judul: '', kutipan: '' });
@@ -194,6 +238,10 @@ export default function BoardView({ scope, title, showMoney = false, role = null
         const laneKey = order.jenis_layanan === 'Servis' ? 'servis' : 'konveksi';
         if (laneKey !== fieldFilter) return false;
       }
+      if (monthFilter !== 'Semua Bulan') {
+        const orderBulan = formatBulanPanjang(order.created_at);
+        if (orderBulan !== monthFilter) return false;
+      }
       if (query) {
         const matches =
           order.kode_pesanan.toLowerCase().includes(query) ||
@@ -207,7 +255,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
       }
       return true;
     });
-  }, [orders, statusFilter, fieldFilter, searchQuery]);
+  }, [orders, statusFilter, fieldFilter, monthFilter, searchQuery]);
 
   async function moveOrder(order, status, extra = {}) {
     const key = `${order.kode_pesanan}:${status}`;
@@ -251,24 +299,53 @@ export default function BoardView({ scope, title, showMoney = false, role = null
     setDetailTarget(null);
     setConfirmTarget(order);
     setConfirmForm(order.jadwal_konfirmasi || '');
+    setConfirmEstimasi(order.estimasi_hari ? String(order.estimasi_hari) : '');
+    setConfirmHarga(
+      String(order.harga_final_rp ?? order.total_harga_rp ?? '').replace(/[^\d]/g, ''),
+    );
+    setConfirmCatatan(order.catatan_konfirmasi || '');
     setConfirmError('');
   }
 
   async function submitConfirm(event) {
     event.preventDefault();
     if (!confirmTarget || confirming) return;
+    const isServis = confirmTarget.jenis_layanan === 'Servis';
     const jadwal = confirmForm.trim();
-    if (!jadwal) {
+    const estimasi = confirmEstimasi.trim();
+    const harga = confirmHarga.trim();
+
+    if (isServis && !jadwal) {
       setConfirmError('Isi jam pasti kedatangan atau arahan loket.');
       return;
+    }
+    if (!estimasi || !Number.isInteger(Number(estimasi)) || Number(estimasi) < 1) {
+      setConfirmError('Isi estimasi lama pengerjaan minimal 1 hari.');
+      return;
+    }
+    if (!isServis) {
+      const hargaValue = Number(harga);
+      if (!harga || !Number.isFinite(hargaValue) || hargaValue < 0) {
+        setConfirmError('Isi harga final 0 atau lebih.');
+        return;
+      }
     }
 
     setConfirming(true);
     setConfirmError('');
     try {
+      const payload = {
+        status:
+          confirmTarget.status === 'Menunggu Konfirmasi' ? 'Dikonfirmasi' : confirmTarget.status,
+        estimasi_hari: Number(estimasi),
+        catatan_konfirmasi: confirmCatatan.trim() || undefined,
+      };
+      if (isServis) payload.jadwal_konfirmasi = jadwal;
+      else payload.harga_final_rp = Number(harga);
+
       const response = await api.patch(
         `/pesanan/${encodeURIComponent(confirmTarget.kode_pesanan)}`,
-        { status: 'Dikonfirmasi', jadwal_konfirmasi: jadwal },
+        payload,
       );
       setOrders((current) =>
         current.map((item) =>
@@ -277,10 +354,15 @@ export default function BoardView({ scope, title, showMoney = false, role = null
       );
       setNotice({
         type: 'ok',
-        text: `${confirmTarget.kode_pesanan} dikonfirmasi. Jadwal terkirim ke tiket pelanggan.`,
+        text: isServis
+          ? `${confirmTarget.kode_pesanan} dikonfirmasi. Estimasi & jadwal terkirim ke tiket pelanggan.`
+          : `${confirmTarget.kode_pesanan} dikonfirmasi. Pelanggan diarahkan membayar DP 50%.`,
       });
       setConfirmTarget(null);
       setConfirmForm('');
+      setConfirmEstimasi('');
+      setConfirmHarga('');
+      setConfirmCatatan('');
       await loadOrders({ silent: true });
     } catch (error) {
       if (error?.response?.status === 401) {
@@ -324,11 +406,14 @@ export default function BoardView({ scope, title, showMoney = false, role = null
   function requestMove(order, status) {
     if (order.status === status) return;
     if (status === 'Selesai') {
+      if (order.status !== 'Diproses') {
+        setNotice({
+          type: 'error',
+          text: 'Pesanan harus berstatus Diproses sebelum ditandai Selesai.',
+        });
+        return;
+      }
       openCompletion(order);
-      return;
-    }
-    if (status === 'Dikonfirmasi') {
-      openConfirm(order);
       return;
     }
     if (status === 'Ditolak') {
@@ -337,7 +422,90 @@ export default function BoardView({ scope, title, showMoney = false, role = null
       setRejectReason('');
       return;
     }
+    if (
+      status === 'Diproses' &&
+      order.jenis_layanan === 'Konveksi' &&
+      order.status === 'Menunggu Pembayaran DP' &&
+      !order.dp_terverifikasi
+    ) {
+      setNotice({
+        type: 'error',
+        text: 'Verifikasi bukti pembayaran DP terlebih dahulu sebelum memulai proses.',
+      });
+      return;
+    }
+    if (status === 'Diproses' || status === 'Menunggu Pembayaran DP') {
+      openConfirm(order);
+      return;
+    }
     moveOrder(order, status);
+  }
+
+  async function verifyDp(order) {
+    if (!order || actionKey) return;
+    setActionKey(`${order.kode_pesanan}:dp`);
+    setNotice(null);
+    try {
+      const response = await api.patch(
+        `/pesanan/${encodeURIComponent(order.kode_pesanan)}/pembayaran`,
+        { aksi: 'verifikasi' },
+      );
+      setOrders((current) =>
+        current.map((item) => (item.kode_pesanan === order.kode_pesanan ? response.data : item)),
+      );
+      setDetailTarget(response.data);
+      setNotice({
+        type: 'ok',
+        text: `DP ${order.kode_pesanan} terverifikasi. Pesanan masuk kolom Diproses.`,
+      });
+      await loadOrders({ silent: true });
+    } catch (error) {
+      if (error?.response?.status === 401) {
+        clearAdminSession();
+        navigate('/masuk', { replace: true });
+        return;
+      }
+      setNotice({ type: 'error', text: getApiError(error, 'Verifikasi DP gagal.') });
+    } finally {
+      setActionKey('');
+    }
+  }
+
+  async function submitDpReject(event) {
+    event.preventDefault();
+    if (!dpRejectTarget) return;
+    const reason = dpRejectReason.trim();
+    if (!reason) return;
+
+    const target = dpRejectTarget;
+    setActionKey(`${target.kode_pesanan}:dp`);
+    setNotice(null);
+    try {
+      const response = await api.patch(
+        `/pesanan/${encodeURIComponent(target.kode_pesanan)}/pembayaran`,
+        { aksi: 'tolak', alasan: reason },
+      );
+      setOrders((current) =>
+        current.map((item) => (item.kode_pesanan === target.kode_pesanan ? response.data : item)),
+      );
+      setDpRejectTarget(null);
+      setDpRejectReason('');
+      setDetailTarget(null);
+      setNotice({
+        type: 'ok',
+        text: `Bukti DP ${target.kode_pesanan} ditolak. Pelanggan dapat mengunggah ulang.`,
+      });
+      await loadOrders({ silent: true });
+    } catch (error) {
+      if (error?.response?.status === 401) {
+        clearAdminSession();
+        navigate('/masuk', { replace: true });
+        return;
+      }
+      setNotice({ type: 'error', text: getApiError(error, 'Penolakan bukti DP gagal.') });
+    } finally {
+      setActionKey('');
+    }
   }
 
   function handleCompleteFoto(event) {
@@ -434,7 +602,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
     const map = new Map();
     for (const column of COLUMNS) map.set(column.key, []);
     for (const order of visibleOrders) {
-      const column = map.get(order.status) || map.get('Menunggu');
+      const column = map.get(order.status) || map.get('Menunggu Konfirmasi');
       column.push(order);
     }
     for (const column of map.values()) {
@@ -468,6 +636,22 @@ export default function BoardView({ scope, title, showMoney = false, role = null
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
           />
+        </div>
+
+        <div>
+          <Label htmlFor="board-month-filter">Bulan</Label>
+          <Select
+            id="board-month-filter"
+            value={monthFilter}
+            onChange={(event) => setMonthFilter(event.target.value)}
+          >
+            <option value="Semua Bulan">Semua Bulan</option>
+            {MONTH_OPTIONS.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </Select>
         </div>
 
         <div>
@@ -531,7 +715,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
       ) : null}
 
       {loading ? (
-        <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-5">
           {COLUMNS.map((column) => (
             <div key={column.key} className="rounded-2xl border border-hairline bg-canvas p-3">
               <div className="flex min-h-10 items-center justify-between gap-2 border-b border-hairline pb-2">
@@ -545,7 +729,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
           ))}
         </div>
       ) : (
-        <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-5">
           {columns.map(([status, columnOrders]) => (
             <section
               key={status}
@@ -648,6 +832,16 @@ export default function BoardView({ scope, title, showMoney = false, role = null
                     {detailTarget.jadwal_konfirmasi}
                   </DetailRow>
                 ) : null}
+                {detailTarget.estimasi_hari ? (
+                  <DetailRow label="Estimasi Pengerjaan">
+                    ± {detailTarget.estimasi_hari} hari kerja
+                  </DetailRow>
+                ) : null}
+                {detailTarget.catatan_konfirmasi ? (
+                  <DetailRow label="Catatan Konfirmasi">
+                    {detailTarget.catatan_konfirmasi}
+                  </DetailRow>
+                ) : null}
                 {detailTarget.catatan ? (
                   <DetailRow label="Catatan">{detailTarget.catatan}</DetailRow>
                 ) : null}
@@ -666,29 +860,99 @@ export default function BoardView({ scope, title, showMoney = false, role = null
                     </a>
                   </DetailRow>
                 ) : null}
-                {showMoney && detailTarget.total_harga_rp !== undefined ? (
-                  <DetailRow label="Total">
+                {showMoney &&
+                (detailTarget.harga_final_rp ?? detailTarget.total_harga_rp) !== undefined ? (
+                  <DetailRow label={detailTarget.harga_final_rp ? 'Harga Final' : 'Total'}>
                     <span className="font-mono font-medium tabular-nums">
-                      {formatRupiah(detailTarget.total_harga_rp)}
+                      {formatRupiah(detailTarget.harga_final_rp ?? detailTarget.total_harga_rp)}
                     </span>
+                  </DetailRow>
+                ) : null}
+                {showMoney && Number(detailTarget.nominal_dp) > 0 ? (
+                  <DetailRow label="DP Minimal 50%">
+                    <span className="font-mono font-medium tabular-nums">
+                      {formatRupiah(detailTarget.nominal_dp)}
+                    </span>
+                  </DetailRow>
+                ) : null}
+                {detailTarget.jenis_layanan === 'Konveksi' &&
+                detailTarget.status === 'Menunggu Pembayaran DP' ? (
+                  <DetailRow label="Pembayaran DP">
+                    {detailTarget.bukti_dp_url ? (
+                      <div className="grid gap-2">
+                        <p className="text-[0.9375rem] leading-relaxed">
+                          Ditransfer {formatRupiah(detailTarget.jumlah_dibayar)} · menunggu
+                          verifikasi Admin.
+                        </p>
+                        <a
+                          href={getAssetUrl(detailTarget.bukti_dp_url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block overflow-hidden rounded-xl border border-hairline bg-canvas"
+                        >
+                          <img
+                            className="h-auto w-full object-contain"
+                            src={getAssetUrl(detailTarget.bukti_dp_url)}
+                            alt={`Bukti pembayaran DP ${detailTarget.kode_pesanan}`}
+                            width={960}
+                            height={720}
+                            loading="lazy"
+                          />
+                        </a>
+                        {detailTarget.catatan_pembayaran ? (
+                          <p className="text-[0.8125rem] leading-relaxed text-quiet">
+                            Catatan pelanggan: {detailTarget.catatan_pembayaran}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : (
+                      'Pelanggan belum mengunggah bukti pembayaran DP.'
+                    )}
+                  </DetailRow>
+                ) : null}
+                {detailTarget.alasan_tolak_dp ? (
+                  <DetailRow label="Alasan Tolak Bukti DP">
+                    {detailTarget.alasan_tolak_dp}
                   </DetailRow>
                 ) : null}
               </dl>
 
               <DialogFooter>
-                {detailTarget.status === 'Menunggu' ? (
+                {detailTarget.status === 'Menunggu Konfirmasi' ? (
                   <Button type="button" variant="outline" onClick={() => openConfirm(detailTarget)}>
                     Konfirmasi
                   </Button>
                 ) : null}
-                {detailTarget.status === 'Dikonfirmasi' ? (
+                {detailTarget.status === 'Menunggu Pembayaran DP' && detailTarget.bukti_dp_url ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="specular"
+                      disabled={Boolean(actionKey)}
+                      onClick={() => verifyDp(detailTarget)}
+                    >
+                      Verifikasi DP &amp; Mulai Proses
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setDpRejectTarget(detailTarget);
+                        setDpRejectReason('');
+                      }}
+                    >
+                      Tolak Bukti DP
+                    </Button>
+                  </>
+                ) : null}
+                {detailTarget.status === 'Diproses' ? (
                   <>
                     <Button
                       type="button"
                       variant="outline"
                       onClick={() => openConfirm(detailTarget)}
                     >
-                      Ubah Jadwal
+                      Ubah Jadwal &amp; Estimasi
                     </Button>
                     <Button
                       type="button"
@@ -718,7 +982,20 @@ export default function BoardView({ scope, title, showMoney = false, role = null
                   onClick={() => {
                     const target = detailTarget;
                     setDetailTarget(null);
-                    moveOrder(target, nextStatus(target.status));
+                    const next = nextStatus(target);
+                    if (next === 'Diproses' && target.jenis_layanan === 'Konveksi' &&
+                        target.status === 'Menunggu Pembayaran DP' && !target.dp_terverifikasi) {
+                      setNotice({
+                        type: 'error',
+                        text: 'Verifikasi bukti pembayaran DP terlebih dahulu sebelum memulai proses.',
+                      });
+                      return;
+                    }
+                    if (next === 'Diproses' || next === 'Menunggu Pembayaran DP') {
+                      openConfirm(target);
+                      return;
+                    }
+                    moveOrder(target, next);
                   }}
                 >
                   <ArrowLeftRight size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -736,6 +1013,9 @@ export default function BoardView({ scope, title, showMoney = false, role = null
           if (!open) {
             setConfirmTarget(null);
             setConfirmForm('');
+            setConfirmEstimasi('');
+            setConfirmHarga('');
+            setConfirmCatatan('');
             setConfirmError('');
           }
         }}
@@ -745,8 +1025,9 @@ export default function BoardView({ scope, title, showMoney = false, role = null
             <DialogHeader>
               <DialogTitle>Konfirmasi Pesanan {confirmTarget?.kode_pesanan}</DialogTitle>
               <DialogDescription>
-                Isi jam pasti kedatangan atau arahan loket. Pelanggan melihatnya di tiket sebagai
-                Jadwal Terkonfirmasi.
+                {confirmTarget?.jenis_layanan === 'Servis'
+                  ? 'Isi jam pasti kedatangan dan estimasi lama pengerjaan. Pelanggan melihat keduanya di tiket.'
+                  : 'Isi estimasi pengerjaan dan harga final. Pelanggan lalu diarahkan membayar DP minimal 50% via QRIS.'}
               </DialogDescription>
             </DialogHeader>
 
@@ -762,18 +1043,73 @@ export default function BoardView({ scope, title, showMoney = false, role = null
               </div>
             ) : null}
 
+            {confirmTarget?.jenis_layanan === 'Servis' ? (
+              <div>
+                <Label htmlFor="jadwal-konfirmasi">Jam Pasti Kedatangan / Arahan Loket</Label>
+                <Textarea
+                  id="jadwal-konfirmasi"
+                  rows={3}
+                  maxLength={200}
+                  placeholder="Contoh: Datang pukul 10.00 WITA, ambil nomor antrean di loket Servis."
+                  value={confirmForm}
+                  onChange={(event) => {
+                    setConfirmForm(event.target.value);
+                    if (confirmError) setConfirmError('');
+                  }}
+                />
+              </div>
+            ) : null}
+
             <div>
-              <Label htmlFor="jadwal-konfirmasi">Jam Pasti Kedatangan / Arahan Loket</Label>
-              <Textarea
-                id="jadwal-konfirmasi"
-                rows={3}
-                maxLength={200}
-                placeholder="Contoh: Datang pukul 10.00 WITA, ambil nomor antrean di loket Servis."
-                value={confirmForm}
+              <Label htmlFor="estimasi-hari">Estimasi Lama Pengerjaan (hari kerja)</Label>
+              <Input
+                id="estimasi-hari"
+                type="number"
+                min={1}
+                max={365}
+                step={1}
+                inputMode="numeric"
+                placeholder="Contoh: 3"
+                value={confirmEstimasi}
                 onChange={(event) => {
-                  setConfirmForm(event.target.value);
+                  setConfirmEstimasi(event.target.value);
                   if (confirmError) setConfirmError('');
                 }}
+              />
+            </div>
+
+            {confirmTarget?.jenis_layanan !== 'Servis' ? (
+              <div>
+                <Label htmlFor="harga-final">Harga Final (Rp)</Label>
+                <Input
+                  id="harga-final"
+                  type="number"
+                  min={0}
+                  step={1}
+                  inputMode="numeric"
+                  value={confirmHarga}
+                  onChange={(event) => {
+                    setConfirmHarga(event.target.value.replace(/[^\d]/g, ''));
+                    if (confirmError) setConfirmError('');
+                  }}
+                />
+                <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                  DP 50% dihitung otomatis:{' '}
+                  {formatRupiah(Math.ceil((Number(confirmHarga) || 0) * 0.5))}. Harga awal{' '}
+                  {formatRupiah(confirmTarget?.total_harga_rp)}.
+                </p>
+              </div>
+            ) : null}
+
+            <div>
+              <Label htmlFor="catatan-konfirmasi">Catatan Tambahan (opsional)</Label>
+              <Textarea
+                id="catatan-konfirmasi"
+                rows={2}
+                maxLength={500}
+                placeholder="Contoh: bawa charger, atau konfirmasi bahan sebelum produksi."
+                value={confirmCatatan}
+                onChange={(event) => setConfirmCatatan(event.target.value)}
               />
             </div>
 
@@ -790,6 +1126,9 @@ export default function BoardView({ scope, title, showMoney = false, role = null
                 onClick={() => {
                   setConfirmTarget(null);
                   setConfirmForm('');
+                  setConfirmEstimasi('');
+                  setConfirmHarga('');
+                  setConfirmCatatan('');
                   setConfirmError('');
                 }}
                 disabled={confirming}
@@ -798,6 +1137,55 @@ export default function BoardView({ scope, title, showMoney = false, role = null
               </Button>
               <Button type="submit" variant="specular" disabled={confirming}>
                 {confirming ? 'Menyimpan...' : 'Simpan Konfirmasi'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(dpRejectTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDpRejectTarget(null);
+            setDpRejectReason('');
+          }
+        }}
+      >
+        <DialogContent>
+          <form onSubmit={submitDpReject} className="grid gap-4">
+            <DialogHeader>
+              <DialogTitle>Tolak Bukti DP {dpRejectTarget?.kode_pesanan}</DialogTitle>
+              <DialogDescription>
+                Bukti dihapus dan pelanggan dapat mengunggah ulang. Alasan tampil di tiket.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div>
+              <Label htmlFor="alasan-tolak-dp">Alasan Penolakan</Label>
+              <Textarea
+                id="alasan-tolak-dp"
+                rows={3}
+                maxLength={300}
+                placeholder="Contoh: nominal kurang dari DP 50% atau bukti tidak terbaca."
+                value={dpRejectReason}
+                onChange={(event) => setDpRejectReason(event.target.value)}
+              />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setDpRejectTarget(null);
+                  setDpRejectReason('');
+                }}
+              >
+                Batal
+              </Button>
+              <Button type="submit" variant="destructive" disabled={!dpRejectReason.trim()}>
+                Tolak Bukti DP
               </Button>
             </DialogFooter>
           </form>

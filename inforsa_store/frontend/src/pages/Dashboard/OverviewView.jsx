@@ -1,14 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
-import { RotateCw, Shirt, Wrench } from 'lucide-react';
-import api, { clearAdminSession, getApiError } from '../../api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { RotateCw, Shirt, Upload, Wrench } from 'lucide-react';
+import api, { clearAdminSession, getApiError, getAssetUrl } from '../../api';
 import { formatRupiah, formatTanggalPendek } from '../../format';
 import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
 import { cn } from '../../lib/utils';
 
 const EMPTY_ANALYTICS = {
   total_revenue_rp: 0,
   total_orders: 0,
-  status: { menunggu: 0, dikonfirmasi: 0, selesai: 0, ditolak: 0 },
+  status: {
+    menunggu: 0,
+    menunggu_pembayaran: 0,
+    dikonfirmasi: 0,
+    selesai: 0,
+    ditolak: 0,
+  },
   top_layanan: [],
   lanes: [],
   monthly: [],
@@ -16,18 +24,34 @@ const EMPTY_ANALYTICS = {
 };
 
 const STATUS_ROWS = [
-  { key: 'menunggu', label: 'Menunggu' },
-  { key: 'dikonfirmasi', label: 'Dikonfirmasi' },
+  { key: 'menunggu', label: 'Menunggu Konfirmasi' },
+  { key: 'menunggu_pembayaran', label: 'Menunggu Pembayaran DP' },
+  { key: 'dikonfirmasi', label: 'Diproses' },
   { key: 'selesai', label: 'Selesai' },
   { key: 'ditolak', label: 'Ditolak' },
 ];
 
 const STATUS_TONE = {
-  Menunggu: 'border-hairline bg-canvas text-muted',
-  Dikonfirmasi: 'border-ink/40 bg-surface text-ink',
+  'Menunggu Konfirmasi': 'border-hairline bg-canvas text-muted',
+  'Menunggu Pembayaran DP': 'border-hairline bg-backing text-quiet',
+  Diproses: 'border-ink/40 bg-surface text-ink',
   Selesai: 'border-ink/60 bg-ink text-surface',
   Ditolak: 'border-hairline bg-backing text-quiet',
 };
+
+const PENDAPATAN_WAKTU_OPTIONS = [
+  'Hari Ini',
+  'Minggu Ini',
+  'Bulan Ini',
+  'Tahun Ini',
+  'Semua Waktu',
+];
+
+const PENDAPATAN_BIDANG_OPTIONS = [
+  'Semua',
+  'Servis',
+  'Konveksi',
+];
 
 function MetricCard({ label, value, hint, mono = false }) {
   return (
@@ -63,6 +87,204 @@ function StatusBar({ label, value, total }) {
         />
       </div>
     </div>
+  );
+}
+
+function QrisSettingsCard() {
+  const [settings, setSettings] = useState(null);
+  const [merchant, setMerchant] = useState('INFORSA STORE');
+  const [rekening, setRekening] = useState('');
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState('');
+  const [status, setStatus] = useState({ type: '', text: '' });
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const previewRef = useRef('');
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .get('/pengaturan/qris')
+      .then((response) => {
+        if (!alive) return;
+        setSettings(response.data);
+        setMerchant(response.data?.nama_merchant || 'INFORSA STORE');
+        setRekening(response.data?.rekening_alternatif || '');
+      })
+      .catch((error) => {
+        if (alive) setStatus({ type: 'error', text: getApiError(error, 'QRIS gagal dimuat.') });
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+      if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    };
+  }, []);
+
+  function handleFile(event) {
+    const picked = event.target.files?.[0] || null;
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    previewRef.current = '';
+    if (!picked) {
+      setFile(null);
+      setPreview('');
+      return;
+    }
+    const dotIndex = picked.name.lastIndexOf('.');
+    const ext = dotIndex >= 0 ? picked.name.slice(dotIndex).toLowerCase() : '';
+    if (!['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) {
+      setStatus({ type: 'error', text: 'Format QRIS harus JPG, JPEG, PNG, atau WEBP.' });
+      event.target.value = '';
+      setFile(null);
+      setPreview('');
+      return;
+    }
+    if (picked.size > 5 * 1024 * 1024) {
+      setStatus({ type: 'error', text: 'Ukuran gambar QRIS maksimal 5 MB.' });
+      event.target.value = '';
+      setFile(null);
+      setPreview('');
+      return;
+    }
+    previewRef.current = URL.createObjectURL(picked);
+    setPreview(previewRef.current);
+    setFile(picked);
+    setStatus({ type: '', text: '' });
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setStatus({ type: '', text: '' });
+    try {
+      const formData = new FormData();
+      formData.append('nama_merchant', merchant.trim() || 'INFORSA STORE');
+      formData.append('rekening_alternatif', rekening.trim());
+      if (file) formData.append('qris', file);
+      const response = await api.post('/pengaturan/qris', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setSettings(response.data);
+      setFile(null);
+      if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+      previewRef.current = '';
+      setPreview('');
+      setStatus({ type: 'ok', text: 'Pengaturan QRIS tersimpan.' });
+    } catch (error) {
+      setStatus({ type: 'error', text: getApiError(error, 'QRIS gagal disimpan.') });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const qrisUrl = getAssetUrl(settings?.qris_url || '');
+
+  return (
+    <section
+      className="rounded-2xl border border-hairline bg-surface p-4"
+      aria-labelledby="qris-settings-title"
+    >
+      <h2 id="qris-settings-title" className="text-base font-medium leading-snug">
+        QRIS Pembayaran DP
+      </h2>
+      <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted">
+        Gambar ini tampil di tiket konveksi yang menunggu pembayaran DP.
+      </p>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+        <div className="overflow-hidden rounded-xl border border-hairline bg-canvas p-2">
+          {loading ? (
+            <div className="aspect-square animate-[pulse_1.2s_ease-in-out_infinite] rounded-lg bg-surface" />
+          ) : qrisUrl ? (
+            <img
+              className="mx-auto block h-auto w-full max-w-[240px]"
+              src={qrisUrl}
+              alt="Pratinjau QRIS toko"
+              width={720}
+              height={720}
+              loading="lazy"
+            />
+          ) : (
+            <p className="p-4 text-center text-sm text-muted">QRIS belum tersedia.</p>
+          )}
+          {settings?.qris_placeholder ? (
+            <p className="mt-2 text-center text-xs leading-relaxed text-muted">
+              Masih placeholder. Unggah QRIS resmi.
+            </p>
+          ) : null}
+        </div>
+
+        <form onSubmit={submit} className="grid gap-3" noValidate>
+          <div>
+            <Label htmlFor="qris-merchant">Nama Merchant</Label>
+            <Input
+              id="qris-merchant"
+              type="text"
+              maxLength={120}
+              value={merchant}
+              onChange={(event) => setMerchant(event.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="qris-rekening">Rekening Alternatif (opsional)</Label>
+            <Input
+              id="qris-rekening"
+              type="text"
+              maxLength={300}
+              placeholder="Contoh: BCA 1234567890 a.n. INFORSA STORE"
+              value={rekening}
+              onChange={(event) => setRekening(event.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="qris-file">Gambar QRIS</Label>
+            <label
+              className="flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-hairline bg-canvas p-4 text-center text-muted transition-colors hover:border-ink/35 hover:text-ink"
+              htmlFor="qris-file"
+            >
+              <Upload size={20} strokeWidth={1.75} aria-hidden="true" />
+              <span className="text-sm font-medium">
+                {file ? file.name : 'Pilih gambar QRIS'}
+              </span>
+              <span className="text-[0.8125rem] leading-relaxed">
+                JPG, JPEG, PNG, WEBP · maks 5 MB
+              </span>
+              <input
+                id="qris-file"
+                className="sr-only"
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp"
+                onChange={handleFile}
+              />
+            </label>
+            {preview ? (
+              <div className="mt-2 max-w-[200px] overflow-hidden rounded-xl border border-hairline bg-canvas">
+                <img className="h-auto w-full" src={preview} alt="Pratinjau QRIS baru" />
+              </div>
+            ) : null}
+          </div>
+
+          {status.text ? (
+            <p
+              className={cn(
+                'text-sm font-medium',
+                status.type === 'error' ? 'text-red-500' : 'text-muted',
+              )}
+              role="status"
+            >
+              {status.text}
+            </p>
+          ) : null}
+
+          <Button type="submit" variant="specular" disabled={saving || loading}>
+            {saving ? 'Menyimpan...' : 'Simpan Pengaturan QRIS'}
+          </Button>
+        </form>
+      </div>
+    </section>
   );
 }
 
@@ -156,7 +378,7 @@ export default function OverviewView({ navigate }) {
             <h2 id="summary-metrics-title" className="sr-only">
               Metrik ringkasan
             </h2>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
               <MetricCard
                 label="Total Pesanan"
                 value={loading ? '...' : String(totalOrders)}
@@ -166,7 +388,13 @@ export default function OverviewView({ navigate }) {
               <MetricCard
                 label="Perlu Dikonfirmasi"
                 value={loading ? '...' : String(data.status?.menunggu || 0)}
-                hint="Status Menunggu"
+                hint="Status Menunggu Konfirmasi"
+                mono
+              />
+              <MetricCard
+                label="Menunggu DP"
+                value={loading ? '...' : String(data.status?.menunggu_pembayaran || 0)}
+                hint="Konveksi belum/telah bayar DP"
                 mono
               />
               <MetricCard
@@ -178,7 +406,7 @@ export default function OverviewView({ navigate }) {
               <MetricCard
                 label="Estimasi Pendapatan Masuk"
                 value={loading ? '...' : formatRupiah(data.total_revenue_rp)}
-                hint="Dikonfirmasi dan Selesai"
+                hint="Diproses dan Selesai"
                 mono
               />
             </div>
@@ -290,7 +518,7 @@ export default function OverviewView({ navigate }) {
                       <span
                         className={cn(
                           'flex-none rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium leading-snug',
-                          STATUS_TONE[order.status] || STATUS_TONE.Menunggu,
+                          STATUS_TONE[order.status] || STATUS_TONE['Menunggu Konfirmasi'],
                         )}
                       >
                         {order.status}
@@ -300,6 +528,10 @@ export default function OverviewView({ navigate }) {
                 </ul>
               )}
             </section>
+          </div>
+
+          <div className="mt-6">
+            <QrisSettingsCard />
           </div>
         </div>
       )}

@@ -53,12 +53,48 @@ async function main() {
     await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS file_desain TEXT');
     await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS catatan TEXT');
     await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS alasan_ditolak TEXT');
+    await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS estimasi_hari INTEGER');
+    await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS catatan_konfirmasi TEXT');
+    await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS harga_final_rp INTEGER');
+    await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS nominal_dp NUMERIC');
+    await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS jumlah_dibayar NUMERIC');
+    await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS bukti_dp_url TEXT');
+    await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS catatan_pembayaran TEXT');
+    await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS waktu_upload_dp TIMESTAMPTZ');
+    await client.query(
+      'ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS dp_terverifikasi BOOLEAN NOT NULL DEFAULT FALSE',
+    );
+    await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS alasan_tolak_dp TEXT');
 
     await client.query(`ALTER TABLE pesanan DROP CONSTRAINT IF EXISTS pesanan_status_check`);
+    await client.query('ALTER TABLE pesanan ALTER COLUMN status TYPE VARCHAR(30)');
+    await client.query(
+      "ALTER TABLE pesanan ALTER COLUMN status SET DEFAULT 'Menunggu Konfirmasi'",
+    );
+    await client.query("UPDATE pesanan SET status = 'Menunggu Konfirmasi' WHERE status = 'Menunggu'");
+    await client.query("UPDATE pesanan SET status = 'Diproses' WHERE status = 'Dikonfirmasi'");
+    await client.query(
+      "UPDATE pesanan SET status = 'Menunggu Konfirmasi' WHERE status IS NULL OR status = ''",
+    );
     await client.query(`
       ALTER TABLE pesanan
         ADD CONSTRAINT pesanan_status_check
-        CHECK (status IN ('Menunggu', 'Dikonfirmasi', 'Selesai', 'Ditolak'))
+        CHECK (status IN ('Menunggu Konfirmasi', 'Menunggu Pembayaran DP', 'Diproses', 'Selesai', 'Ditolak'))
+    `);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS pengaturan_toko (
+        id_pengaturan VARCHAR(20) PRIMARY KEY DEFAULT 'utama',
+        qris_url TEXT,
+        nama_merchant VARCHAR(120) NOT NULL DEFAULT 'INFORSA STORE',
+        rekening_alternatif TEXT,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await client.query(`
+      INSERT INTO pengaturan_toko (id_pengaturan)
+      VALUES ('utama')
+      ON CONFLICT (id_pengaturan) DO NOTHING
     `);
 
     await client.query(`ALTER TABLE layanan ADD COLUMN IF NOT EXISTS sub_kategori VARCHAR(60)`);

@@ -37,27 +37,25 @@ const DESIGN_ACCEPT = ['.png', '.jpg', '.jpeg', '.pdf', '.zip', '.ai', '.cdr'];
 export { SERVIS_CATALOG } from '../../data/servisCatalog';
 const DESIGN_MAX_BYTES = 15 * 1024 * 1024;
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const TEMP_EMAIL_DOMAINS = [
-  '10minutemail.com',
-  'dispostable.com',
-  'fakeinbox.com',
-  'getnada.com',
-  'guerrillamail.com',
-  'guerrillamail.net',
-  'mailcatch.com',
-  'maildrop.cc',
-  'mailinator.com',
-  'mailnesia.com',
-  'sharklasers.com',
-  'spamgourmet.com',
-  'temp-mail.org',
-  'tempmail.com',
-  'tempmailo.com',
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/;
+const TEMP_EMAIL_KEYWORDS = [
+  '10minutemail',
+  'dispostable',
+  'fakeinbox',
+  'getnada',
+  'guerrillamail',
+  'mailcatch',
+  'maildrop',
+  'mailinator',
+  'mailnesia',
+  'sharklasers',
+  'spamgourmet',
+  'temp-mail',
+  'tempmail',
   'tempr.email',
-  'throwawaymail.com',
-  'trashmail.com',
-  'yopmail.com',
+  'throwawaymail',
+  'trashmail',
+  'yopmail',
 ];
 
 const SESI_OPTIONS = [
@@ -89,9 +87,7 @@ function validateEmail(raw) {
     return 'Format email tidak valid. Contoh: nama@gmail.com.';
   }
   const domain = email.split('@')[1] || '';
-  const isTemporary = TEMP_EMAIL_DOMAINS.some(
-    (temp) => domain === temp || domain.endsWith(`.${temp}`),
-  );
+  const isTemporary = TEMP_EMAIL_KEYWORDS.some((temp) => domain.includes(temp));
   if (isTemporary) {
     return 'Email sementara tidak diperbolehkan. Gunakan email aktif.';
   }
