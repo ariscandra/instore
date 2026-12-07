@@ -1,6 +1,6 @@
 ---
 name: INFORSA STORE
-description: Order counter for a Unmul student shop. One material, two states — liquid glass on bone in the light theme, liquid metal on graphite in the dark. Dark by default. Logo yellow and indigo are the mark, not component fills.
+description: Order counter for a Unmul student shop. One material, two states — liquid glass on bone in the light theme, liquid metal on graphite in the dark. Dark by default. Logo yellow and indigo are the mark, not component fills. 
 colors:
   mark-yellow: "#F1CC01"
   mark-indigo: "#444BA3"
@@ -20,35 +20,41 @@ colors:
   silver-5: "#b4bac2"
   silver-6: "#eef1f4"
 typography:
+  display-desktop:
+    fontFamily: "Schibsted Grotesk, sans-serif"
+    fontSize: "4rem"
+    fontWeight: 500
+    lineHeight: "1.05"
+    letterSpacing: "-0.03em"
   display:
     fontFamily: "Schibsted Grotesk, sans-serif"
     fontSize: "1.75rem"
     fontWeight: 500
-    lineHeight: 1.15
+    lineHeight: "1.15"
     letterSpacing: "-0.02em"
   title:
     fontFamily: "Schibsted Grotesk, sans-serif"
     fontSize: "1.25rem"
     fontWeight: 500
-    lineHeight: 1.25
+    lineHeight: "1.25"
     letterSpacing: "-0.01em"
   body:
     fontFamily: "Schibsted Grotesk, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
-    lineHeight: 1.45
+    lineHeight: "1.45"
     letterSpacing: "normal"
   label:
     fontFamily: "Schibsted Grotesk, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 500
-    lineHeight: 1.3
+    lineHeight: "1.3"
     letterSpacing: "normal"
   code:
     fontFamily: "JetBrains Mono, ui-monospace, monospace"
     fontSize: "1.0625rem"
     fontWeight: 500
-    lineHeight: 1.2
+    lineHeight: "1.2"
     letterSpacing: "normal"
 rounded:
   control: "12px"
@@ -105,38 +111,46 @@ components:
     textColor: "{colors.text-dark}"
     rounded: "{rounded.panel}"
     padding: "16px"
+  work-card:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.text-dark}"
+    rounded: "{rounded.control}"
+    padding: "8px"
+  review-card:
+    backgroundColor: "{colors.surface-dark}"
+    textColor: "{colors.text-dark}"
+    rounded: "{rounded.control}"
+    padding: "24px"
 ---
 
 # INFORSA STORE
 
-The visual world is one material in two states. Light is kanban-quiet liquid glass on bone. Dark is the same layout in liquid metal, graphite and chrome. Dark is the default: no `data-theme` until a choice. Light sets `data-theme="light"`.
+The visual world is one material in two states. Light is kanban-quiet liquid glass on bone. Dark is the same layout in liquid metal, graphite and chrome. Dark is the default. No `data-theme` until a choice is made; light sets `data-theme="light"`.
 
-This file is the world note. Screen arrangement lives in `implementation_plan/microplans/`. If a screen disagrees with this note, this note wins.
+This file is the world note for this app. Screen arrangement lives in `implementation_plan/microplans/`. If a screen disagrees with this note, this note wins.
 
-Customer UI is designed at 390px. The status board is designed at 1280px, then as a phone stack. Both themes are designed. Lane identity does not depend on yellow versus indigo fills.
+Customer UI is designed at 390px and at 1440px (see Desktop web). The status board is designed at 1280px, then as a phone stack, and also sits in a 1440px desktop frame. Both themes are designed. Lane identity does not depend on yellow versus indigo fills.
 
 ## What this takes, and what it refuses
 
-Pengmas sections 1, 2, 4, and 8, the installed ILT SS5 glass, the live Ramp page, and the live React Bits dark page. Manners only. None of those products is cloned.
-
 Taken from Pengmas: one highlight used rarely, a hairline instead of a heavy shadow, text off the raw blur, no stacked glass. The slide audience, the slide canvas, highlighter yellow `#DCEB2C`, and the static-PNG limit stay there. Motion a still slide cannot show is allowed here.
 
-Taken from SS5, which wins where the two glass recipes disagree: fill is 6% of `#bbbbbc`, blur is `4px` at `saturate(150%)`, the edge is an inset shadow, there is no specular `::before`, and glass does not sit inside glass. Refused from SS5: the 1920×1080 canvas, the 52px slide radius, the 72px logo strip, the lesson copy, the dotted lesson ground, and the static-PNG limit. The unread parent recipe (white at 0.55, blur 44px) is not this UI.
+Taken from SS5, which wins where the two glass recipes disagree: fill is 6% of `#bbbbbc`, blur is `4px` at `saturate(150%)`, the edge is an inset shadow, there is no specular `::before`, and glass does not sit inside glass. Refused from SS5: the 1920x1080 canvas, the 52px slide radius, the 72px logo strip, the lesson copy, the dotted lesson ground, and the static-PNG limit. The unread parent recipe (white at 0.55, blur 44px) is not this UI.
 
-Taken from Ramp (https://ramp.com/, computed 4 Dec 2026): bone-adjacent paper instead of pure white, near-black ink, a hairline under 1px, Lausanne as the proof that the face is an editorial grotesque. Their page background computed to `#ffffff`. This shop does not use that as the page. Their warm panel `#f4f2ef` is the solid backing. Their ink `#0c0a08` is the light text. Their card hairline is `#212121` at 10% opacity; the light hairline token below is the documented `#E4E3DC` from Pengmas and SS5, which reads on bone. Refused: Ramp’s product, nav, marketing page, wordmark, and pure-white page.
+Taken from Ramp (https://ramp.com/, computed 4 Dec 2026): bone-adjacent paper instead of pure white, near-black ink, a hairline under 1px, Lausanne as the proof that the face is an editorial grotesque. Their page background computed to `#ffffff`. This shop does not use that as the page. Their warm panel `#f4f2ef` is the solid backing. Their ink `#0c0a08` is the light text. Their card hairline is `#212121` at 10% opacity; the light hairline token below is the documented `#E4E3DC` from Pengmas and SS5, which reads on bone. Refused: Ramp's product, nav, marketing page, wordmark, and pure-white page.
 
-Taken from the React Bits dark page (https://www.reactbits.dev/, `data-theme="dark"`): the value structure of a dark page, then bent off its purple. Measured and not used: page `#120f17`, card token `#1b1722`, text `#f6f4f9`, border token `#2f293a`, primary `#a855f7`. That purple is not the shop’s accent. Also refused: `#8660fa`, `#8400ff`, `#b497cf`, and the green “Get Pro” control `#258c6a`.
+Taken from the React Bits dark page (https://www.reactbits.dev/, `data-theme="dark"`): the value structure of a dark page, then bent off its purple. Measured and not used: page `#120f17`, card token `#1b1722`, text `#f6f4f9`, border token `#2f293a`, primary `#a855f7`. That purple is not the shop's accent. Also refused: `#8660fa`, `#8400ff`, `#b497cf`, and the green "Get Pro" control `#258c6a`.
 
-The bend, labeled as arithmetic and not as a second measurement: desaturate the React Bits color to its channel average, then move 30% of the way toward Argent’s measured graphite (https://argentui.com/, page `#08090b`, panel `#111317`). Text moves 40% of the way from desaturated `#f6f6f6` toward Argent’s measured ink `#f3f4f6`.
+The bend, labeled as arithmetic and not as a second measurement: desaturate the React Bits color to its channel average, then move 30% of the way toward Argent's measured graphite (https://argentui.com/, page `#08090b`, panel `#111317`). Text moves 40% of the way from desaturated `#f6f6f6` toward Argent's measured ink `#f3f4f6`.
 
 | Role | Sample that was bent | Shop token |
 |---|---|---|
 | Dark page | `#120f17` | `#101011` |
 | Dark surface | `#1b1722` | `#19191b` |
 | Dark text | `#f6f4f9` | `#f5f5f6` |
-| Dark hairline | white at 7% on the React Bits cards | `rgba(255,255,255,0.07)` |
+| Dark hairline | white at 7% on the React Bits cards | `rgba(255, 255, 255, 0.07)` |
 
-Liquid glass as a live technique, not a palette: https://web-glass.lukaloehr.com/ (black page, blur on the header, the glass body itself has no fill hex). Liquid metal as a rim, not a page: the Argent silver button gradient, measured on `.argent-fill` at 135deg. Those stops are the dark primary rim only. Argent’s page, gold, and gunmetal are not this shop. The WebGL canvas pixels were unread and are not invented here.
+Liquid glass as a live technique, not a palette: https://web-glass.lukaloehr.com/ (black page, blur on the header, the glass body itself has no fill hex). Liquid metal as a rim, not a page: the Argent silver button gradient, measured on `.argent-fill` at 135deg. Those stops are the dark primary rim only. Argent's page, gold, and gunmetal are not this shop. The WebGL canvas pixels were unread and are not invented here.
 
 The mark stays `#F1CC01` and `#444BA3`, the colors already on the INFORSA lockup. They are allowed on the metallic logo and, diluted, on the home aurora. They are forbidden as the fill of a button, lane, price, badge, column header, slot, focus ring, or status chip.
 
@@ -175,7 +189,7 @@ Same edge as SS5 `.glass-surface`. Written here so a later session does not reop
 
 Dark panel: the same region, opaque `#19191b`, no backdrop blur. Hairline `rgba(255,255,255,0.07)` plus a soft white inset along the top so the edge reads as a reflection. Text sits on that surface. It is already solid.
 
-Radius is a phone translation of the slide’s 52px, not a new measurement: panels `16px`, controls and cells `12px`. Corners are `border-radius`. No squircle library.
+Radius is a phone translation of the slide's 52px, not a new measurement: panels `16px`, controls and cells `12px`, work card photos `8px`. Corners are `border-radius`. No squircle library.
 
 ## The three pieces
 
@@ -187,44 +201,42 @@ Copied later from the local notes. Not installed as a package. Not pasted into t
 
 - Default and dark: `/assets/instore_dark.svg`, `lightMode` false.
 - Light: `/assets/instore_light.svg`, `lightMode` true, so the chrome does not blow out on bone.
-- `color` stays `#ffffff` (chrome). Do not tint the metal with the mark colors. The mark’s own yellow and indigo may show through the source image. That is the allowed exception.
+- `color` stays `#ffffff` (chrome). Do not tint the metal with the mark colors. The mark's own yellow and indigo may show through the source image. That is the allowed exception.
 - `backgroundColor` is `transparent`. No sticker behind either file.
-- The bar lockup is 32px tall. Raise `scale` above the note’s default `0.6` until the mark fills that height. The rejected lockup is gone: 40px of empty margin, 72px of letters, a dark plate behind the light file.
+- The bar lockup is 32px tall. `scale` may rise above the note's default `0.6` until the mark fills that height. No empty plate behind the light file.
 - `intro` may run once. Reduced motion skips the pour and shows the filled mark. `mouseTilt` stays slight (`0.2`). The logo is not a toy.
 
 ### Specular primary
 
 `implementation_plan/uiux-references/specular_button.md`. One per screen, and only for the real primary: send, sign in, or confirm. Icon buttons, lanes, slots, and column headers are not specular.
 
-The edge light glides toward a fine pointer (`followMouse`, the note’s proximity behavior). On a phone there is no hover: the press puts the light at the finger, then it decays. `autoAnimate` stays off. The note’s default label “Get Started” is not copy.
+The edge light glides toward a fine pointer (`followMouse`, the note's proximity behavior). On a phone there is no hover: the press puts the light at the finger, then it decays. `autoAnimate` stays off.
 
-Light body is this file’s glass, not the note’s `blur: 0` and `tintOpacity: 0.04`. Dark body is the graphite surface. The dark rim uses the measured silver stops `#ffffff → #dfe3e8 → #a6acb5 → #34383e → #b4bac2 → #eef1f4 → #ffffff` at 135deg. The moving line is white in both themes. Press also scales the control to `0.97`. Reduced motion drops the glide and the scale. The button does not use an offset shadow.
+Light body is this file's glass, not the note's `blur: 0` and `tintOpacity: 0.04`. Dark body is the graphite surface. The dark rim uses the measured silver stops `#ffffff → #dfe3e8 → #a6acb5 → #34383e → #b4bac2 → #eef1f4 → #ffffff` at 135deg. The moving line is white in both themes. Press also scales the control to `0.97`. Reduced motion drops the glide and the scale. The button does not use an offset shadow.
 
 ### Home aurora
 
 `SoftAurora` in `implementation_plan/uiux-references/soft_aurora.md`. Home only. Bottom of the page. Absent from the catalog, the form, the bench, the ticket, the chat, sign-in, the board, and the summary.
 
-- `bandHeight` `0.18` (the note’s `0.5` is the middle and is wrong here). `bandSpread` `0.45`, so the same light sits low and wide.
+- `bandHeight` `0.18`. `bandSpread` `0.45`, so the same light sits low and wide.
 - `spectrum` `0`. No rainbow. `color1` `#F1CC01`, `color2` `#444BA3`, `opacity` `0.35`. They tint the material. They do not replace it. If the band reads as a music visualizer, it is wrong.
-- Fine pointer: the field drifts (`enableMouseInteraction`, `mouseInfluence` `0.25`). A click or tap sends one pulse. Do not stack the note’s four overlapping pulses.
+- Fine pointer: the field drifts (`enableMouseInteraction`, `mouseInfluence` `0.25`). A click or tap sends one pulse. Do not stack the note's four overlapping pulses.
 - `lightMode` true only in the light theme.
-- `speed` `0.35`. Reduced motion sets `speed` to `0`, skips the intro, skips the pulse, and leaves the still band in place. The note’s “slow to 0.35” is not enough for this product. Still means still.
+- `speed` `0.35`. Reduced motion sets `speed` to `0`, skips the intro, skips the pulse, and leaves the still band in place.
 
 ## Type
 
-One neo-grotesque for UI and display. General Sans is the face Pengmas names, and Fontshare’s ITF Free Font License (version 2.0) does allow a licensee to self-host it on their own app. It also forbids handing the files to anyone else, and it forbids subsetting and format conversion. A shared student repo cannot carry those files. General Sans is not the face.
+One neo-grotesque for UI and display. Schibsted Grotesk is self-hosted from `frontend/public/fonts` under SIL Open Font License 1.1. Weights in use: `400` for body and `500` for labels and display. No Google font CDN. No Zilla Slab, Archivo, IBM Plex, Inter, or a second grotesque.
 
-Schibsted Grotesk is. SIL Open Font License 1.1, https://github.com/schibsted/schibsted-grotesk. It is a neo-grotesque, it can be committed with its license, and it can be subset for `@font-face`. Weights in use: 400 for body, 500 for labels and display. No Google font CDN. No Zilla Slab, Archivo, IBM Plex, Inter, or a second grotesque.
-
-JetBrains Mono, also SIL OFL 1.1, is the order code and the price figures only. It fits because those figures are cut like type on a machined edge, and it is not the UI face. Prices stay `Rp` plus a thousands dot, no space, no decimals: `Rp12.250`.
+JetBrains Mono, also SIL OFL 1.1, is the order code and the price figures only. Prices stay `Rp` plus a thousands dot, no space, no decimals: `Rp12.250`. Price numbers use `font-variant-numeric: tabular-nums`. The nominal is always a plain number in data (`harga` / `harga_rp`), never text. Layanan murni jasa (harga tetap) show `Rp...`; layanan butuh komponen/sparepart atau tergantung tingkat kerusakan (`isStartingPrice` / `harga_mulai: true`) show `Mulai dari Rp...`; harga `0` shows `Gratis`. Harga renders on one line and does not break the two-column catalog card. Price text uses `--text`, quiet notes `--text-quiet`, never yellow or indigo.
 
 ## Icons
 
-`lucide-react` is already the set. Stroke about 1.75. One icon family. A catalog row gets a small icon, not a drawn subject. Home, the filter, and the summary may mark Servis with `Wrench` and Konveksi with `Shirt`. A row, a kept service, a card, or a ticket uses `Smartphone`, `Laptop`, or `Shirt`. The icon is not a colored plate. The control names and the other glyphs are in `implementation_plan/microplans/10-chrome-and-states.md`.
+`lucide-react` is the set. Stroke about 1.75. One icon family. A catalog row gets a small icon, not a drawn subject. Home, the filter, and the summary may mark Servis with `Wrench` and Konveksi with `Shirt`. A row, a kept service, a card, or a ticket uses `Smartphone`, `Laptop`, or `Shirt`. The icon is not a colored plate.
 
-An icon moves only while the user is on it. A destructive or reject control shakes once. The theme control swaps. A catalog icon may tilt a few degrees under a fine pointer. Nothing idle loops.
+An icon moves only while the user is on it. A destructive or reject control may shake once. The theme control swaps. A catalog icon may tilt a few degrees under a fine pointer. Nothing idle loops.
 
-When copy succeeds, the glyph becomes a check for 1.2s and then returns. A send that replaces the screen does not also float a word. `COPY_GUIDE.md` assigns no floating word. Errors do not celebrate. The system cursor stays.
+When copy succeeds, the glyph becomes a check for 1.2s and then returns. A send that replaces the screen does not also float a word. Errors do not celebrate. The system cursor stays.
 
 Icon-only controls keep the word as the accessible name and the tooltip. Lane names, field labels, column titles, and the four status words stay visible words.
 
@@ -242,14 +254,12 @@ No page-load stagger. No marquee. No offset-shadow press. No cursor trail.
 
 Reduced motion drops travel, shake, the success burst, the specular glide, the aurora drift, and the logo pour. Color, focus, and selected state remain. What is left of a transition is a crossfade no longer than the press duration, or no motion at all.
 
-Drag on the board still needs a visible grab. Under reduced motion the card changes column without a throw.
-
 ## Shared objects
 
 These are the objects. Where each one sits is the screen spec.
 
 - **Bar.** The metallic logo returns home. Icon buttons that exist in that phase. The theme control. Not a 72px lockup, not a dashed ruler, not Status or Obrolan before their phases.
-- **Lane.** Servis and Konveksi, equal weight, same material. An icon may mark the lane. No full-bleed door, no colored plate, no per-lane drawing, no subtitle that only fills space.
+- **Lane.** Servis and Konveksi, equal weight, same material. An icon may mark the lane. No full-bleed door, no colored plate, no per-lane drawing, no subtitle that only fills space. A desktop lane may carry one line that names what is inside it (for example `HP · Laptop`), and only if the shop really offers those items.
 - **Catalog cell.** Name, `Rp` price in mono, one Lucide icon, back is elsewhere on the screen. No custom SVG, no cloth unroll, no yellow price, no chevron, no sample badge.
 - **Field.** Solid backing, hairline, 44px tall. The label is a word.
 - **Slot.** A free hour is a quiet cell. A taken hour is absent, not a grayed block. A chosen hour is the glass edge in light and the metal rim in dark. Not a yellow fill. One chosen cell is what enables send later.
@@ -260,6 +270,22 @@ These are the objects. Where each one sits is the screen spec.
 - **Board card.** The order, on the graphite or bone surface. Drag and the move control both exist. No story points, avatars, or activity feed.
 - **Chat.** No mascot. No stack of glass bubbles. The transcript sits on the solid backing.
 - **Sign-in.** The fields and the primary. No marketing panel.
+
+## Screen map in this app
+
+| Route | Screen | Material |
+|---|---|---|
+| `/` | Home: hero, one lane panel, bottom aurora, footer | One glass/metal lane panel |
+| `/servis`, `/konveksi` | Catalog | Solid rows; one glass panel per lane |
+| `/pesan` | Order form | One glass/metal panel |
+| `/tiket` | Ticket | One glass/metal panel |
+| `/obrolan` | Chat | One glass/metal panel |
+| `/admin/login`, `/staff/login` | Sign-in | One glass/metal form panel; no shop bar |
+| `/staff/*` | Staff board, summary, slot bench | Solid page and cards; solid hairlines |
+
+## Theme behavior
+
+Dark is the default. `frontend/index.html` applies `data-theme="light"` before React mounts when the saved theme is light. The toggle writes the saved theme key and sets or removes `data-theme` on the document element. There is no `data-theme` attribute in dark mode. Both themes use the same type, spacing, and layout. The two token sets above are the intended differences.
 
 ## Do's and don'ts
 
@@ -274,3 +300,8 @@ These are the objects. Where each one sits is the screen spec.
 - Don't hide the system cursor or ship a page-load stagger.
 - Don't inline the SVG wordmark. Don't load the mark from `active_docs`.
 - Don't invent a fifth status, a payment, a WhatsApp handoff, or a phone number.
+- Don't publish a review, rating, or work photo that is not real.
+
+## Known gap
+
+The world note lists `Selesai` as the fourth stored status. The current backend accepts only `Menunggu`, `Dikonfirmasi`, and `Ditolak`. The UI must not display `Selesai` until the API stores it. When the backend adds it, the status word joins the same one-ink rule.
