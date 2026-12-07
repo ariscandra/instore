@@ -3,6 +3,7 @@ import { Laptop, Shirt, Smartphone } from 'lucide-react';
 import api, { getAssetUrl } from '../../api';
 import { formatTanggalDokumentasi } from '../../format';
 import { Button } from '../../components/ui/button';
+import UlasanMarquee from '../../components/UlasanMarquee';
 import { REVIEWS } from '../../data/reviews';
 import { cn } from '../../lib/utils';
 
@@ -205,14 +206,6 @@ export default function Testimoni({ navigate }) {
         : reviewsData.filter((item) => !item.lane || item.lane === filter),
     [filter, reviewsData],
   );
-  const marqueeSet =
-    reviews.length === 0
-      ? []
-      : Array.from(
-          { length: Math.max(1, Math.ceil(4 / reviews.length)) },
-          () => reviews,
-        ).flat();
-  const marqueeReviews = [...marqueeSet, ...marqueeSet];
 
   function changeFilter(name) {
     setFilter(name);
@@ -340,35 +333,7 @@ export default function Testimoni({ navigate }) {
             Belum ada ulasan untuk kategori ini.
           </div>
         ) : (
-          <div
-            className="group relative w-full overflow-hidden py-2 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]"
-            role="region"
-            aria-label="Daftar ulasan pelanggan"
-          >
-            <div className="marquee-track flex w-max flex-nowrap gap-5 animate-marquee group-hover:[animation-play-state:paused]">
-              {marqueeReviews.map((item, index) => (
-                <article
-                  key={`${item.id}-${index}`}
-                  className="flex min-h-[200px] w-[320px] shrink-0 flex-col justify-between gap-6 rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] p-5 sm:w-[360px]"
-                  aria-hidden={index >= marqueeSet.length ? 'true' : undefined}
-                >
-                  <blockquote className="text-base leading-snug">“{item.quote}”</blockquote>
-                  <div className="mt-auto flex items-center gap-3">
-                    <span
-                      className="inline-grid h-9 w-9 flex-none place-items-center rounded-full border border-hairline bg-canvas font-mono text-xs font-medium tracking-tight"
-                      aria-hidden="true"
-                    >
-                      {item.initials}
-                    </span>
-                    <div>
-                      <p className="text-[0.9375rem] font-medium leading-snug">{item.name}</p>
-                      <p className="mt-0.5 text-xs leading-snug text-quiet">{item.service}</p>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
+          <UlasanMarquee items={reviews} />
         )}
       </section>
 

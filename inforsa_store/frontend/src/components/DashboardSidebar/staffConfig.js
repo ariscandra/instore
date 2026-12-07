@@ -3,9 +3,7 @@ import {
   Kanban,
   LayoutDashboard,
   MessageSquareQuote,
-  Shirt,
   UserCog,
-  Wrench,
 } from 'lucide-react';
 
 export const STAFF_ROLES = ['admin', 'teknisi', 'konveksi'];
@@ -46,5 +44,23 @@ export const STAFF_MENU = [
     label: 'Kelola Akun',
     roles: ['admin'],
     icon: UserCog,
+  },
+  {
+    to: '/dashboard/servis',
+    label: 'Papan Status',
+    roles: ['teknisi'],
+    icon: Kanban,
+  },
+  {
+    to: '/dashboard/konveksi',
+    label: 'Papan Status',
+    roles: ['konveksi'],
+    icon: Kanban,
+  },
+  {
+    to: '/dashboard/dokumentasi',
+    label: 'Dokumentasi Saya',
+    roles: ['teknisi', 'konveksi'],
+    icon: FileImage,
   },
 ];

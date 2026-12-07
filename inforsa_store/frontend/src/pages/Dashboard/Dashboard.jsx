@@ -67,43 +67,75 @@ export default function Dashboard({ route, navigate }) {
   let activePath = normalizedPath;
   if (normalizedPath === '/dashboard') activePath = defaultPath;
 
-  let content;
-  if ((normalizedPath === '/dashboard' || normalizedPath === '/dashboard/ringkasan') && role === 'admin') {
-    activePath = '/dashboard/ringkasan';
-    content = <OverviewView navigate={navigate} />;
-  } else if (normalizedPath === '/dashboard/status' && role === 'admin') {
-    content = <BoardView key="all" scope="all" title="Papan Status" showMoney role={role} navigate={navigate} />;
-  } else if (normalizedPath === '/dashboard/servis' && role === 'admin') {
-    content = (
-      <BoardView
-        key="servis"
-        scope="servis"
-        title="Papan Servis"
-        showMoney={role === 'admin'}
-        role={role}
-        navigate={navigate}
-      />
-    );
-  } else if (normalizedPath === '/dashboard/konveksi' && (role === 'admin' || role === 'konveksi')) {
-    content = (
-      <BoardView
-        key="konveksi"
-        scope="konveksi"
-        title="Papan Konveksi"
-        showMoney={role === 'admin'}
-        role={role}
-        navigate={navigate}
-      />
-    );
-  } else if (normalizedPath === '/dashboard/dokumentasi' && (role === 'teknisi' || role === 'konveksi')) {
-    content = <DokumentasiSayaView navigate={navigate} />;
-  } else if (normalizedPath === '/dashboard/testimoni' && role === 'admin') {
-    content = <TestimoniView navigate={navigate} />;
-  } else if (normalizedPath === '/dashboard/akun' && role === 'admin') {
-    content = <KelolaAkunView navigate={navigate} />;
-  } else {
-    return null;
+  let content = null;
+
+  if (role === 'admin') {
+    if (normalizedPath === '/dashboard/status') {
+      content = <BoardView key="all" scope="all" title="Papan Status" showMoney role={role} navigate={navigate} />;
+    } else if (normalizedPath === '/dashboard/servis') {
+      content = (
+        <BoardView
+          key="servis"
+          scope="servis"
+          title="Papan Servis"
+          showMoney
+          role={role}
+          navigate={navigate}
+        />
+      );
+    } else if (normalizedPath === '/dashboard/konveksi') {
+      content = (
+        <BoardView
+          key="konveksi"
+          scope="konveksi"
+          title="Papan Konveksi"
+          showMoney
+          role={role}
+          navigate={navigate}
+        />
+      );
+    } else if (normalizedPath === '/dashboard/testimoni') {
+      content = <TestimoniView navigate={navigate} />;
+    } else if (normalizedPath === '/dashboard/akun') {
+      content = <KelolaAkunView navigate={navigate} />;
+    } else {
+      activePath = '/dashboard/ringkasan';
+      content = <OverviewView navigate={navigate} />;
+    }
+  } else if (role === 'teknisi' || role === 'konveksi') {
+    if (normalizedPath === '/dashboard/dokumentasi') {
+      content = <DokumentasiSayaView navigate={navigate} />;
+    } else {
+      const boardScope = role === 'konveksi' ? 'konveksi' : 'servis';
+      activePath = role === 'konveksi' ? '/dashboard/konveksi' : '/dashboard/servis';
+      content = (
+        <BoardView
+          key={boardScope}
+          scope={boardScope}
+          title="Papan Status"
+          showMoney={false}
+          role={role}
+          navigate={navigate}
+        />
+      );
+    }
   }
+
+  if (!content) {
+    const boardScope = role === 'konveksi' ? 'konveksi' : 'servis';
+    activePath = role === 'konveksi' ? '/dashboard/konveksi' : '/dashboard/servis';
+    content = (
+      <BoardView
+        key={boardScope}
+        scope={boardScope}
+        title="Papan Status"
+        showMoney={false}
+        role={role}
+        navigate={navigate}
+      />
+    );
+  }
+
 
   return (
     <div className="min-h-svh bg-canvas text-ink">
