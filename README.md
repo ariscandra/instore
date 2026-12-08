@@ -1,116 +1,267 @@
+<div align="center">
+
 # INFORSA STORE
 
-Prototype pemesanan Servis dan Konveksi untuk tugas capstone. Customer memilih layanan, mengisi pesanan, dan mendapat kode. Admin masuk lewat layar Home, lalu memindahkan pesanan di papan status. Data yang dipakai dummy. Ini untuk demo, bukan kasir toko yang sebenarnya.
+**Platform Layanan Servis Perangkat & Konveksi Organisasi Terintegrasi**  
+*Himpunan Mahasiswa Sistem Informasi (INFORSA) — Fakultas Teknik, Universitas Mulawarman*
 
-Dokumen tampilan ada di `DESIGN.md`. Urutan pengerjaan ada di `implementation_plan/IMPLEMENTATION_PHASES.md`. Bentuk sistem ada di `implementation_plan/ARCHITECTURE.md`.
+[![Build](https://img.shields.io/badge/Frontend%20Build-Passing-16A34A?style=for-the-badge&logo=vite&logoColor=white)](#6-panduan-instalasi--menjalankan-lokal)
+[![API](https://img.shields.io/badge/REST%20API-v1%20Hardened-0F172A?style=for-the-badge&logo=express&logoColor=white)](#4-arsitektur--dokumentasi-api)
+[![Database](https://img.shields.io/badge/PostgreSQL-16%2B-336791?style=for-the-badge&logo=postgresql&logoColor=white)](#6-panduan-instalasi--menjalankan-lokal)
+[![Frontend](https://img.shields.io/badge/React-Tailwind%20%2B%20shadcn%2Fui-0284C7?style=for-the-badge&logo=react&logoColor=white)](#2-showcase-antarmuka)
+[![Security](https://img.shields.io/badge/Security-Helmet%20%E2%80%A2%20RBAC%20%E2%80%A2%20RateLimit-1E293B?style=for-the-badge&logo=shield&logoColor=white)](#5-keamanan--kesiapan-produksi)
 
-## Isi folder
+<br />
 
-| Folder | Isi |
-|---|---|
-| `inforsa_store/web` | Tampilan React. Dijalankan dengan Vite. |
-| `inforsa_store/api` | Server Express. Ini yang bicara ke database. |
-| `inforsa_store/seed` | Skema tabel dan skrip isi data. |
-| `active_docs/data_dummy` | Empat CSV sumber data: layanan, teknisi, slot, pesanan. |
-| `active_docs` | Rencana proyek, ERD, dan catatan data dummy. |
-| `implementation_plan` | Fase, arsitektur, dan rencana tiap layar. |
+[Showcase Antarmuka](#2-showcase-antarmuka) •
+[Alur Bisnis](#3-alur-bisnis--siklus-tiket) •
+[Arsitektur & API](#4-arsitektur--dokumentasi-api) •
+[Keamanan](#5-keamanan--kesiapan-produksi) •
+[Instalasi Lokal](#6-panduan-instalasi--menjalankan-lokal)
 
-Perintah singkat untuk menjalankan aplikasi juga ada di `inforsa_store/README.md`.
+</div>
 
-## Yang sudah bisa dicoba
+---
 
-Fase P0 sampai P7 sudah selesai.
+## 1. Ringkasan Eksekutif
 
-- Home, katalog Servis dan Konveksi, formulir pesanan, dan tiket berkode.
-- Masuk admin, papan empat kolom, serta geser kartu untuk mengubah status.
-- Tombol admin ada di pojok kanan bawah Home.
+**INFORSA STORE** mendigitalisasi seluruh operasional unit usaha mahasiswa **INFORSA (Universitas Mulawarman)** dalam satu platform **PERN Stack** (*PostgreSQL, Express.js, React, Node.js*). Pelanggan dapat memesan layanan **Servis Perangkat** maupun **Produksi Konveksi**, memantau progres secara *real-time* melalui tiket **`INF-YYMMDD-XXX`**, mengunggah bukti DP QRIS, hingga memberikan ulasan terverifikasi.
 
-Yang berikutnya adalah P8, pencarian kode oleh customer. Setelah itu menyusul kalimat konfirmasi, chat, ringkasan, serta cari dan filter. Daftar lengkap dan statusnya ada di `implementation_plan/IMPLEMENTATION_PHASES.md`. Kerjakan satu fase sampai selesai sebelum membuka fase berikutnya.
+> [!TIP]
+> **Aturan Bisnis Terotomasi:** Kalkulasi harga Konveksi menghitung otomatis ukuran standar (`S–XL`), biaya tambahan ukuran jumbo (`XXL+` dengan penambahan `+Rp10.000` per tingkat `X`), panduan tabel ukuran `[A]`–`[F]`, serta verifikasi DP minimum **50%** sebelum pesanan masuk tahap produksi.
 
-Pembayaran, WhatsApp, Instagram, spreadsheet hidup, dan status kelima tidak masuk prototype ini.
+---
 
-## Yang perlu terpasang
+## 2. Showcase Antarmuka
 
-- Node.js 20 atau lebih baru. Perintah `--env-file` dipakai untuk membaca `.env`. Mesin pengembangan saat ini memakai Node 24.
-- npm, ikut bersama Node.
-- PostgreSQL, berjalan di mesin sendiri. Database-nya `inforsa_store`. Jangan diganti MySQL atau SQLite.
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="https://placehold.co/800x450/0B132B/F8FAFC?text=INFORSA+STORE+%E2%80%94+Beranda+%26+Bento+Dokumentasi" alt="Beranda dan Bento Grid" />
+      <br />
+      <sub><b>Portal Publik & Bento Grid</b> — Katalog unggulan, galeri dokumentasi pengerjaan, & marquee ulasan</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="https://placehold.co/800x450/0F172A/F8FAFC?text=Katalog+%26+Kalkulator+Order+Konveksi%2FServis" alt="Form Pemesanan" />
+      <br />
+      <sub><b>Formulir Pemesanan Cerdas</b> — Pemilihan sesi servis, kalkulator ukuran jumbo, & unggah berkas desain</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="https://placehold.co/800x450/111827/F8FAFC?text=Pelacakan+Tiket+INF-YYMMDD-XXX+%26+Upload+DP+QRIS" alt="Pelacakan Tiket" />
+      <br />
+      <sub><b>Pelacakan Tiket Real-Time</b> — Pemantauan progres status, unggah bukti DP 50%, & ulasan pelanggan</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="https://placehold.co/800x450/1E293B/F8FAFC?text=Dasbor+Operasional+RBAC+%26+Peak+Hour+Heatmap" alt="Dashboard Admin" />
+      <br />
+      <sub><b>Dasbor Internal RBAC</b> — Analitik operasional, heatmap jam sibuk, papan status, & verifikasi DP</sub>
+    </td>
+  </tr>
+</table>
 
-Python dan FastAPI belum dipakai. Keduanya masuk saat fase kalimat konfirmasi dan chat.
+### Matriks Fitur Berdasarkan Peran
 
-## Menyiapkan proyek
+| Modul / Kapabilitas | Pelanggan Publik | Admin | Teknisi | Konveksi |
+| :--- | :---: | :---: | :---: | :---: |
+| Katalog Layanan & Kalkulator Harga Otomatis | ✅ | ✅ | — | — |
+| Pelacakan Tiket (`INF-YYMMDD-XXX`) & Upload Bukti DP | ✅ | ✅ | — | — |
+| Pengiriman Ulasan Pasca-Selesai & Pusat Bantuan | ✅ | ✅ | — | — |
+| Analitik Operasional, *Peak Hour Heatmap*, & Jadwal 7 Hari | — | ✅ | — | — |
+| Papan Status Terpadu & Verifikasi Pembayaran DP 50% | — | ✅ | — | — |
+| Konfirmasi Jadwal Kedatangan & Estimasi Durasi Servis | — | ✅ | ✅ | — |
+| Manajemen Produksi & Unggah Foto Selesai Konveksi | — | ✅ | — | ✅ |
+| Moderasi Ulasan, Galeri Dokumentasi (+Upload Foto), QRIS, & Akun | — | ✅ | — | — |
 
-Perintah di bawah untuk PowerShell, dari folder root repositori ini.
+---
 
-1. Pasang dependensi.
+## 3. Alur Bisnis & Siklus Tiket
 
-```powershell
-cd inforsa_store\web
-npm install
-cd ..\api
-npm install
-cd ..
+Setiap pesanan baru otomatis mendapatkan kode unik berformat **`INF-YYMMDD-XXX`** dan mengikuti mesin status (*state machine*) yang divalidasi ketat di sisi server:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Menunggu_Konfirmasi : Pelanggan Kirim Pesanan (INF-YYMMDD-XXX)
+
+    state "Jalur Layanan Servis" as Servis {
+        Menunggu_Konfirmasi --> Diproses_Servis : Teknisi Set Jam Kedatangan & Estimasi Hari
+        Diproses_Servis --> Selesai_Servis : Perbaikan Selesai
+    }
+
+    state "Jalur Produksi Konveksi" as Konveksi {
+        Menunggu_Konfirmasi --> Menunggu_DP : Admin / Konveksi Konfirmasi Pesanan
+        Menunggu_DP --> Diproses_Konveksi : Pelanggan Upload Bukti DP 50% & Diverifikasi Admin
+        Diproses_Konveksi --> Selesai_Konveksi : Konveksi Unggah Foto Hasil Produksi
+    }
+
+    Selesai_Servis --> [*] : Pelanggan Kirim Ulasan
+    Selesai_Konveksi --> [*] : Pelanggan Kirim Ulasan
 ```
 
-2. Salin template environment, lalu isi di mesin sendiri.
+---
 
-```powershell
-Copy-Item .env.example .env
+## 4. Arsitektur & Dokumentasi API
+
+```mermaid
+flowchart LR
+    subgraph Frontend["Frontend (React + Vite + Tailwind)"]
+        UI["Portal Publik & Dasbor RBAC"]
+        GUARD["Error Boundary & Submit Guard"]
+    end
+
+    subgraph Backend["Backend (Express.js /api/v1)"]
+        SEC["Helmet • CORS • Rate Limiter"]
+        RBAC["JWT Auth & Role Middleware"]
+        MULTER["Multer Upload Guard (MIME & Size)"]
+    end
+
+    subgraph Storage["Database & File Storage"]
+        PG[("PostgreSQL 16+")]
+        DIR["Isolated /uploads (bukti, desain, qris, testimoni)"]
+    end
+
+    UI --> GUARD --> SEC --> RBAC
+    RBAC --> PG
+    RBAC --> MULTER --> DIR
 ```
 
-Buka `inforsa_store/.env`. Isi dua baris ini. Tiga baris model boleh dibiarkan kosong.
+<details>
+<summary><b>📂 Klik untuk melihat Struktur Direktori Monorepo</b></summary>
 
 ```text
-DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/inforsa_store
-ADMIN_PASSWORD=kata-sandi-yang-kalian-sepakati
+.
+├── README.md
+└── inforsa_store/
+    ├── backend/
+    │   ├── database.sql          # Skema tabel, relasi, & constraint PostgreSQL
+    │   ├── seed.js               # Data awal layanan, akun staf, & sampel operasional
+    │   ├── index.js              # Server Express, REST API /api/v1, RBAC, Multer, & Security
+    │   ├── uploads/              # Penyimpanan terisolasi (bukti, desain, qris, testimoni)
+    │   └── package.json
+    └── frontend/
+        ├── public/
+        │   ├── robots.txt        # Aturan indeksasi crawler mesin pencari
+        │   ├── sitemap.xml       # Peta rute publik untuk SEO
+        │   └── favicon.svg
+        ├── src/
+        │   ├── components/       # Navbar, Footer, ErrorBoundary, CekStatusSection, dll.
+        │   ├── pages/
+        │   │   ├── Home/         # Beranda, Katalog Unggulan, Bento Dokumentasi, Marquee Ulasan
+        │   │   ├── Katalog/      # Daftar lengkap layanan Servis & Konveksi
+        │   │   ├── OrderForm/    # Formulir pemesanan & kalkulator harga otomatis
+        │   │   ├── Tiket/        # Pelacakan status tiket, upload DP, & form ulasan
+        │   │   ├── Testimoni/    # Arsip dokumentasi pengerjaan & ulasan pelanggan
+        │   │   ├── Masuk/        # Halaman autentikasi staf internal
+        │   │   ├── Dashboard/    # OverviewView, BoardView, TestimoniView, Manajemen Staf
+        │   │   └── Legal/        # Kebijakan Privasi & Syarat Ketentuan
+        │   ├── api.js            # Konfigurasi klien HTTP & interceptor token
+        │   ├── App.jsx           # Routing aplikasi & proteksi rute berbasis peran
+        │   └── main.jsx
+        ├── index.html
+        └── package.json
 ```
 
-Ganti `USER` dan `PASSWORD` dengan akun PostgreSQL di mesin itu. `ADMIN_PASSWORD` adalah kata sandi untuk masuk admin. Username di layar tetap `admin`. Berkas `.env` tidak ikut commit. Nilainya dibagikan lewat chat tim, bukan lewat repositori.
+</details>
 
-3. Isi database. PostgreSQL harus sudah berjalan. Skrip ini membuat database `inforsa_store` kalau belum ada, lalu mengisi tabel dari CSV. Akun PostgreSQL di `DATABASE_URL` perlu bisa tersambung ke database `postgres` untuk membuat database baru.
+<details>
+<summary><b>🔌 Klik untuk melihat Daftar Endpoint REST API (<code>/api/v1</code>)</b></summary>
 
-```powershell
-node --env-file=.env seed/load.mjs
+| Kelompok | Endpoint Utama | Metode | Hak Akses | Keterangan |
+| :--- | :--- | :--- | :--- | :--- |
+| **Sistem** | `/api/v1/health` | `GET` | Publik | Pemeriksaan status kesehatan server & koneksi database |
+| **Autentikasi** | `/api/v1/auth/login` | `POST` | Publik | Login staf internal & penerbitan token JWT |
+| **Layanan** | `/api/v1/layanan` | `GET`, `POST`, `PATCH`, `DELETE` | Publik (`GET`), Admin | Manajemen katalog layanan Servis & Konveksi |
+| **Pesanan** | `/api/v1/pesanan` | `GET`, `POST` | Publik (`POST`), Staf (`GET`) | Pembuatan tiket pesanan baru & daftar antrean kerja |
+| **Detail & Status** | `/api/v1/pesanan/:kode` | `GET`, `PATCH` | Publik (`GET`), Staf (`PATCH`) | Cek progres tiket & pembaruan status/jadwal pengerjaan |
+| **Pembayaran DP** | `/api/v1/pesanan/:kode/pembayaran` | `POST`, `PATCH` | Publik (`POST`), Admin (`PATCH`) | Unggah bukti transfer DP 50% & verifikasi pembayaran |
+| **Dokumentasi** | `/api/v1/dokumentasi` | `GET`, `POST`, `PATCH`, `DELETE` | Publik (`GET`), Admin | Pengelolaan & edit galeri foto hasil pengerjaan |
+| **Ulasan** | `/api/v1/ulasan` | `GET`, `POST`, `PATCH`, `DELETE` | Publik (`GET`/`POST`), Admin | Pengiriman ulasan pelanggan & moderasi tampil |
+| **Statistik & QRIS** | `/api/v1/statistik`, `/api/v1/qris` | `GET`, `POST` | Publik (`GET` QRIS), Admin | Analitik operasional dasbor & pengaturan gambar QRIS |
+| **Pengguna** | `/api/v1/users` | `GET`, `POST`, `PATCH`, `DELETE` | Admin | Manajemen akun Admin, Teknisi, dan Konveksi |
+
+</details>
+
+---
+
+## 5. Keamanan & Kesiapan Produksi
+
+| Lapisan Proteksi | Implementasi Teknis |
+| :--- | :--- |
+| **HTTP & Origin Hardening** | Middleware `Helmet` (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Cross-Origin-Resource-Policy: cross-origin`), pembatasan `CORS` eksplisit, dan penghapusan header `X-Powered-By`. |
+| **Anti-Brute Force & Spam** | `express-rate-limit` dengan header standar `Retry-After` pada login (`10 req / 15 menit`), pembuatan pesanan (`8 req / 10 menit`), dan unggah bukti DP (`10 req / 15 menit`). |
+| **Validasi Berkas Anti-XSS** | Penyaringan *MIME type* & ekstensi ketat di `Multer` (memblokir `.svg`/skrip berbahaya; hanya mengizinkan `.png`, `.jpg`, `.jpeg`, `.webp`, `.pdf`, `.zip`) dengan batas `5 MB` (bukti/dokumentasi) dan `15 MB` (desain). |
+| **Integritas Data & Server** | Seluruh kueri SQL memakai *parameterized queries* (`$1, $2, ...`), kalkulasi ulang tarif di server (anti-manipulasi harga klien), dan penanganan error terpusat tanpa kebocoran *stack trace*. |
+| **Ketahanan UI & SEO** | Komponen React `ErrorBoundary`, *double-submit guard* pada tombol mutasi, tag Open Graph, `canonical`, `robots.txt`, `sitemap.xml`, serta halaman legal. |
+
+---
+
+## 6. Panduan Instalasi & Menjalankan Lokal
+
+### Prasyarat
+* **Node.js** v18 atau v20+
+* **PostgreSQL** v15 atau v16+
+
+### 1. Setup Database PostgreSQL
+```bash
+git clone <URL_REPOSITORY_ANDA>
+cd <NAMA_FOLDER_REPOSITORY>
+
+psql -U postgres -c "CREATE DATABASE inforsa_store;"
+psql -U postgres -d inforsa_store -f inforsa_store/backend/database.sql
 ```
 
-Perintah itu selesai tanpa tulisan error kalau berhasil. Menjalankannya lagi menghapus tabel dan mengisi ulang dari CSV. Pesanan percobaan di mesin itu ikut terhapus.
-
-## Menjalankan
-
-Buka dua terminal. Keduanya mulai dari folder `inforsa_store`.
-
-Terminal API:
-
-```powershell
-node --env-file=.env api/src/server.js
+### 2. Jalankan Server Backend (`Port 5000`)
+```bash
+cd inforsa_store/backend
+npm install
 ```
 
-API mendengarkan `http://127.0.0.1:3001`.
+Buat file `.env` di dalam `inforsa_store/backend/`:
+```env
+PORT=5000
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=password_postgres_anda
+DB_NAME=inforsa_store
+JWT_SECRET=ganti_dengan_kunci_rahasia_jwt_yang_panjang
+FRONTEND_URL=http://localhost:5173
+```
 
-Terminal web:
-
-```powershell
-cd web
+Isi data awal (*seeding*) dan nyalakan server:
+```bash
+node seed.js
 npm run dev
 ```
 
-Buka `http://localhost:5173`. Website memakai API lewat proxy Vite, jadi yang dibuka di browser adalah port 5173. API tetap harus hidup di terminal satunya.
+### 3. Jalankan Aplikasi Frontend (`Port 5173`)
+```bash
+cd inforsa_store/frontend
+npm install
+npm run dev
+```
 
-Masuk admin dari lingkaran pengguna di pojok kanan bawah Home. Username `admin`. Kata sandinya nilai `ADMIN_PASSWORD` di `.env` mesin itu.
+<details>
+<summary><b>🔑 Klik untuk melihat Akun Demo Staf Internal (<code>seed.js</code>)</b></summary>
 
-## Kerja bersama
+Masuk melalui rute **`/masuk`** menggunakan kredensial pengembangan berikut:
 
-Satu repositori privat untuk seluruh folder ini, termasuk `active_docs` dan `implementation_plan`. Repositori yang hanya berisi `inforsa_store` kehilangan CSV untuk seed.
+| Peran (*Role*) | Username | Password | Ruang Lingkup Akses |
+| :--- | :--- | :--- | :--- |
+| **Admin** | `admin` | `admin123` | Akses penuh seluruh modul, analitik, verifikasi DP, & manajemen staf |
+| **Teknisi** | `teknisi1` | `teknisi123` | Antrean pesanan Servis, konfirmasi jadwal kedatangan, & estimasi hari |
+| **Konveksi** | `konveksi1` | `konveksi123` | Antrean pesanan Konveksi, status produksi, & dokumentasi selesai |
 
-- `main` adalah salinan yang bisa dijalankan.
-- Tiap orang bekerja di cabang pendek, lalu menggabungkannya lewat pull request.
-- Jangan commit `.env`, `node_modules`, atau `web/dist`.
-- Kata sandi admin dan kata sandi database dibagikan di chat tim.
-- Sebelum mengubah layar, baca fase yang sedang dikerjakan dan `DESIGN.md`.
+> [!CAUTION]
+> Segera ubah seluruh kata sandi bawaan dan nilai `JWT_SECRET` sebelum mendeploy aplikasi ke server produksi publik.
 
-Zip dipakai nanti untuk pengumpulan Asah, diunduh dari GitHub. Untuk kerja harian, pakai repositori.
+</details>
 
-## Kalau tidak jalan
+---
 
-- Halaman katalog kosong atau formulir gagal: terminal API belum hidup, atau `.env` belum terisi.
-- Seed berhenti di awal: PostgreSQL belum berjalan, atau `DATABASE_URL` salah.
-- Masuk admin ditolak: username bukan `admin`, atau `ADMIN_PASSWORD` berbeda dari yang dipakai saat seed terakhir. Jalankan seed lagi setelah kata sandinya disepakati.
+<div align="center">
+
+Dikembangkan oleh **INFORSA** — Program Studi Sistem Informasi, Fakultas Teknik, Universitas Mulawarman
+
+</div>
