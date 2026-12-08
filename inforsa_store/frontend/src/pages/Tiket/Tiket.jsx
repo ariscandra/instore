@@ -19,6 +19,7 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
 import { Badge } from '../../components/ui/badge';
+import BrandLogo from '../../components/BrandLogo';
 
 function LaneIcon({ jenis, perangkat, size = 20 }) {
   const Icon = jenis === 'Konveksi' ? Shirt : perangkat === 'Laptop' ? Laptop : Smartphone;
@@ -429,6 +430,10 @@ function TicketDetails({ pesanan, qrisSettings, onRefresh }) {
 
   return (
     <article aria-label={`Tiket pesanan ${code}`}>
+      <div className="mb-4 flex items-center justify-between gap-3 border-b border-hairline pb-3">
+        <BrandLogo variant="full" className="h-7" />
+        <span className="font-mono text-xs leading-snug text-muted">Bukti Pesanan</span>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="inline-flex items-center gap-2 text-base font-medium">
           <LaneIcon jenis={pesanan.jenis_layanan} perangkat={pesanan.perangkat} />
@@ -758,7 +763,7 @@ function UlasanForm({ pesanan }) {
           <Textarea
             id="isi-ulasan"
             rows={3}
-            maxLength={1000}
+            maxLength={500}
             placeholder="Ceritakan hasil pengerjaan atau pelayanan yang Anda terima."
             value={isiUlasan}
             onChange={(event) => {
@@ -884,16 +889,15 @@ export default function Tiket({ route, navigate, mode = 'ticket' }) {
       <div className="mx-auto w-full max-w-2xl">
         <div className="glass-panel rounded-2xl">
           <div className="rounded-[15px] bg-backing p-4 md:p-6">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {isLookup ? 'Cek Status Pesanan' : 'Tiket Pesanan'}
+            </h1>
             {isLookup ? (
               <>
-                <header className="mb-4">
-                  <h1 className="text-2xl font-semibold tracking-tight">Cek Status Pesanan</h1>
-                  <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted">
-                    Masukkan kode tiket yang tertera pada bukti pesanan Anda.
-                  </p>
-                </header>
-
-                <form onSubmit={handleSubmit} className="grid gap-3" noValidate>
+                <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted">
+                  Masukkan kode tiket yang tertera pada bukti pesanan Anda.
+                </p>
+                <form onSubmit={handleSubmit} className="mt-4 grid gap-3" noValidate>
                   <div>
                     <Label htmlFor="kode_pesanan">Kode Pesanan</Label>
                     <Input
@@ -903,7 +907,7 @@ export default function Tiket({ route, navigate, mode = 'ticket' }) {
                       type="text"
                       autoComplete="off"
                       spellCheck="false"
-                      placeholder="Masukkan kode tiket, mis. INS-0412"
+                      placeholder="Masukkan kode tiket, mis. INF-261209-001"
                       value={code}
                       onChange={(event) => {
                         setCode(event.target.value.toUpperCase());
@@ -937,14 +941,16 @@ export default function Tiket({ route, navigate, mode = 'ticket' }) {
             ) : loading ? (
               <p className="text-sm text-muted">Memuat tiket pesanan...</p>
             ) : pesanan ? (
-              <TicketDetails
-                pesanan={pesanan}
-                qrisSettings={qrisSettings}
-                onRefresh={() => fetchOrder(pesanan.kode_pesanan)}
-              />
+              <div className="mt-4">
+                <TicketDetails
+                  pesanan={pesanan}
+                  qrisSettings={qrisSettings}
+                  onRefresh={() => fetchOrder(pesanan.kode_pesanan)}
+                />
+              </div>
             ) : (
               <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 p-4 text-center">
-                <h1 className="text-base font-medium">Tiket tidak ditemukan</h1>
+                <h2 className="text-base font-medium">Tiket tidak ditemukan</h2>
                 <p className="max-w-[30ch] text-[0.8125rem] leading-relaxed text-muted">
                   {error || `Kode ${kodeFromRoute || 'kosong'} belum tersedia. Periksa kembali kode tiket Anda.`}
                 </p>

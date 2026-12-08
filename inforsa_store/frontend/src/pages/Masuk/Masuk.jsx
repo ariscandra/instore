@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, Moon, Sun } from 'lucide-react';
 import api, { getAdminSession, getApiError, saveAdminSession } from '../../api';
-import MetallicLogo from '../../components/MetallicLogo/MetallicLogo';
+import BrandLogo from '../../components/BrandLogo';
 import { DEFAULT_STAFF_PATH } from '../../components/DashboardSidebar/staffConfig';
 import { useTheme } from '../../hooks/useTheme';
 import { Button } from '../../components/ui/button';
@@ -78,9 +78,7 @@ export default function Masuk({ navigate }) {
         <div className="glass-panel rounded-2xl">
           <div className="rounded-[15px] bg-backing p-5 pb-6">
             <div className="flex items-center justify-between gap-2">
-              <span role="img" aria-label="INFORSA STORE">
-                <MetallicLogo lightMode={light} />
-              </span>
+              <BrandLogo variant="full" className="mx-auto h-10" />
 
               <button
                 type="button"

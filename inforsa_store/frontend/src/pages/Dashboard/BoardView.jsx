@@ -921,7 +921,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
           {statusOpen ? (
             <div
               role="listbox"
-              className="absolute right-0 top-full z-50 mt-2 w-[185px] rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] p-1.5 shadow-xl"
+              className="absolute right-0 top-full z-50 mt-2 min-w-[235px] rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] p-1.5 shadow-xl"
             >
               {[{ key: 'Semua', label: 'Semua Status' }, ...activeColumns.map((column) => ({
                 key: column.key,
@@ -937,7 +937,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
                     setStatusOpen(false);
                   }}
                   className={cn(
-                    'flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm transition-colors',
+                    'flex w-full items-center justify-between gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm transition-colors',
                     statusFilter === option.key
                       ? 'bg-[var(--backing)] font-semibold text-[var(--ink)]'
                       : 'text-[var(--ink)] hover:bg-[var(--backing)]/70',
@@ -1456,7 +1456,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
               >
                 Batal
               </Button>
-              <Button type="submit" variant="destructive" disabled={!dpRejectReason.trim()}>
+              <Button type="submit" variant="destructive" disabled={Boolean(actionKey) || !dpRejectReason.trim()}>
                 Tolak Bukti DP
               </Button>
             </DialogFooter>
@@ -1505,7 +1505,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
               >
                 Batal
               </Button>
-              <Button type="submit" variant="destructive">
+              <Button type="submit" variant="destructive" disabled={Boolean(actionKey)}>
                 Tolak Pesanan
               </Button>
             </DialogFooter>

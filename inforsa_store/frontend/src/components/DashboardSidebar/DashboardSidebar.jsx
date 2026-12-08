@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { LogOut, Menu, Moon, Sun, X } from 'lucide-react';
-import MetallicLogo from '../MetallicLogo/MetallicLogo';
+import BrandLogo from '../BrandLogo';
 import { DEFAULT_STAFF_PATH, ROLE_LABEL, STAFF_MENU } from './staffConfig';
 import { cn } from '../../lib/utils';
 
@@ -36,9 +36,7 @@ function SidebarContent({
             onClose?.();
           }}
         >
-          <span aria-hidden="true">
-            <MetallicLogo lightMode={light} />
-          </span>
+          <BrandLogo variant="full" className="h-8" />
         </a>
 
         {onClose ? (
@@ -146,9 +144,7 @@ export default function DashboardSidebar({
               navigate(defaultPath);
             }}
           >
-            <span aria-hidden="true">
-              <MetallicLogo lightMode={light} />
-            </span>
+            <BrandLogo variant="full" className="h-8" />
           </a>
 
           <div className="flex items-center gap-2">

@@ -25,12 +25,12 @@ const FAQS = [
   {
     question: 'Format file desain apa saja yang diterima untuk konveksi?',
     answer:
-      'Anda wajib melampirkan file desain saat memesan (format PNG, JPG, PDF, ZIP, AI, atau CDR) agar tim konveksi bisa langsung mengecek detail bordir maupun sablon.',
+      'Anda wajib melampirkan file desain saat memesan (format PNG, JPG, WEBP, PDF, atau ZIP) agar tim konveksi bisa langsung mengecek detail bordir maupun sablon. File mentah AI atau CDR bisa diarsipkan ke ZIP terlebih dahulu.',
   },
   {
     question: 'Bagaimana cara mengecek progres pesanan saya?',
     answer:
-      'Masukkan kode tiket (contoh: INS-0412) pada kolom Cek Status Pesanan di Beranda atau menu Cek Pesanan di bagian atas halaman.',
+      'Masukkan kode tiket (contoh: INF-261209-001) pada kolom Cek Status Pesanan di Beranda atau menu Cek Pesanan di bagian atas halaman.',
   },
 ];
 

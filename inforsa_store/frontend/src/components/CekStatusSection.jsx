@@ -98,7 +98,7 @@ export default function CekStatusSection({ navigate }) {
               Cek status pesanan
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--text-muted)]">
-              Masukkan kode tiket (contoh: INS-0412) untuk melihat progres pengerjaan atau membuka
+              Masukkan kode tiket (contoh: INF-261209-001) untuk melihat progres pengerjaan atau membuka
               halaman tiket.
             </p>
           </div>
@@ -113,7 +113,7 @@ export default function CekStatusSection({ navigate }) {
                   if (result) setResult(null);
                 }}
                 className="h-11 font-mono uppercase tracking-wide"
-                placeholder="Masukkan kode tiket, mis. INS-0412"
+                placeholder="Masukkan kode tiket, mis. INF-261209-001"
                 aria-label="Kode tiket pesanan"
                 autoComplete="off"
                 spellCheck={false}

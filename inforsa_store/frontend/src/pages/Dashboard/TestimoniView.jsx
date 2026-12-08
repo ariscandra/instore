@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
   EyeOff,
@@ -107,7 +107,7 @@ function UlasanCard({ item, busy, onApprove, onHide, onSave, onDelete }) {
             <Input
               id={`ulasan-nama-${item.id}`}
               type="text"
-              maxLength={80}
+              maxLength={100}
               value={draft.nama_pelanggan}
               onChange={(event) =>
                 setDraft((current) => ({ ...current, nama_pelanggan: event.target.value }))
@@ -131,7 +131,7 @@ function UlasanCard({ item, busy, onApprove, onHide, onSave, onDelete }) {
             <Textarea
               id={`ulasan-isi-${item.id}`}
               rows={3}
-              maxLength={1000}
+              maxLength={500}
               value={draft.isi_ulasan}
               onChange={(event) =>
                 setDraft((current) => ({ ...current, isi_ulasan: event.target.value }))
@@ -225,7 +225,20 @@ function DokumentasiCard({ item, busy, onApprove, onHide, onSave, onDelete }) {
     bidang: item.bidang,
     kutipan: item.kutipan,
     tanggal_selesai: toDateInputValue(item.tanggal_selesai),
+    foto: null,
   });
+  const [fotoBaru, setFotoBaru] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [fotoEditError, setFotoEditError] = useState('');
+  const fileInputRef = useRef(null);
+  const previewRevokeRef = useRef(null);
+
+  useEffect(
+    () => () => {
+      if (previewRevokeRef.current) URL.revokeObjectURL(previewRevokeRef.current);
+    },
+    [],
+  );
 
   function startEdit() {
     setDraft({
@@ -233,8 +246,58 @@ function DokumentasiCard({ item, busy, onApprove, onHide, onSave, onDelete }) {
       bidang: item.bidang,
       kutipan: item.kutipan,
       tanggal_selesai: toDateInputValue(item.tanggal_selesai),
+      foto: null,
     });
+    setFotoBaru(null);
+    setPreviewUrl('');
+    setFotoEditError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
     setEditing(true);
+  }
+
+  function handleFotoBaruChange(event) {
+    const picked = event.target.files?.[0] || null;
+    if (!picked) {
+      setFotoBaru(null);
+      setDraft((current) => ({ ...current, foto: null }));
+      setPreviewUrl('');
+      return;
+    }
+
+    const dotIndex = picked.name.lastIndexOf('.');
+    const ext = dotIndex >= 0 ? picked.name.slice(dotIndex).toLowerCase() : '';
+    if (!FOTO_ACCEPT.includes(ext)) {
+      setFotoEditError('Format foto tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.');
+      event.target.value = '';
+      setFotoBaru(null);
+      setDraft((current) => ({ ...current, foto: null }));
+      setPreviewUrl('');
+      return;
+    }
+    if (picked.size > FOTO_MAX_BYTES) {
+      setFotoEditError('Ukuran foto maksimal 5 MB.');
+      event.target.value = '';
+      setFotoBaru(null);
+      setDraft((current) => ({ ...current, foto: null }));
+      setPreviewUrl('');
+      return;
+    }
+
+    setFotoEditError('');
+    setFotoBaru(picked);
+    setDraft((current) => ({ ...current, foto: picked }));
+    setPreviewUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return URL.createObjectURL(picked);
+    });
+  }
+
+  function cancelFotoChange() {
+    setFotoBaru(null);
+    setDraft((current) => ({ ...current, foto: null }));
+    setPreviewUrl('');
+    setFotoEditError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
   }
 
   async function saveEdit(event) {
@@ -330,6 +393,74 @@ function DokumentasiCard({ item, busy, onApprove, onHide, onSave, onDelete }) {
                 }
               />
             </div>
+            <div className="sm:col-span-2">
+              <Label htmlFor={`doc-foto-edit-${item.id}`}>Foto Dokumentasi</Label>
+              <div className="overflow-hidden rounded-xl border border-hairline bg-canvas">
+                {previewUrl ? (
+                  <img
+                    className="h-40 w-full object-cover"
+                    src={previewUrl}
+                    alt={`Pratinjau foto dokumentasi ${item.judul}`}
+                  />
+                ) : item.foto_url && !failed ? (
+                  <img
+                    className="h-40 w-full object-cover"
+                    src={getAssetUrl(item.foto_url)}
+                    alt={`Dokumentasi ${item.judul}`}
+                    loading="lazy"
+                    onError={() => setFailed(true)}
+                  />
+                ) : (
+                  <div className="flex h-32 flex-col items-center justify-center gap-1.5 p-4 text-center text-muted">
+                    <ImageIcon size={24} strokeWidth={1.5} aria-hidden="true" />
+                    <span className="text-[0.8125rem]">Foto tidak tersedia</span>
+                  </div>
+                )}
+              </div>
+              <label
+                className="mt-3 flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-hairline bg-canvas p-4 text-center text-muted transition-colors hover:border-ink/35 hover:text-ink"
+                htmlFor={`doc-foto-edit-${item.id}`}
+              >
+                <Upload size={20} strokeWidth={1.75} aria-hidden="true" />
+                <span className="text-sm font-medium">{fotoBaru ? fotoBaru.name : 'Ganti foto dokumentasi'}</span>
+                <span className="text-[0.8125rem] leading-relaxed">JPG, JPEG, PNG, WEBP · maks 5 MB</span>
+                <input
+                  id={`doc-foto-edit-${item.id}`}
+                  ref={fileInputRef}
+                  className="sr-only"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleFotoBaruChange}
+                />
+              </label>
+              {fotoBaru ? (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[0.8125rem] leading-relaxed text-muted">
+                    Foto baru dipilih: {fotoBaru.name}
+                  </span>
+                  <Button type="button" variant="ghost" size="sm" onClick={cancelFotoChange} disabled={busy}>
+                    <X size={16} strokeWidth={1.75} aria-hidden="true" />
+                    Batal Ganti Foto
+                  </Button>
+                </div>
+              ) : (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[0.8125rem] leading-relaxed text-muted">
+                    Tanpa foto baru, foto lama yang tersimpan tetap dipakai.
+                  </span>
+                  <Button type="button" variant="ghost" size="sm" onClick={cancelFotoChange} disabled={busy}>
+                    <X size={16} strokeWidth={1.75} aria-hidden="true" />
+                    Batal Ganti Foto
+                  </Button>
+                </div>
+              )}
+              {fotoEditError ? (
+                <p className="mt-1.5 text-sm font-medium text-red-500" role="alert">
+                  {fotoEditError}
+                </p>
+              ) : null}
+            </div>
+
             <div className="flex flex-wrap gap-1.5 sm:col-span-2">
               <Button type="submit" variant="outline" size="sm" disabled={busy}>
                 <Check size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -623,13 +754,15 @@ export default function TestimoniView({ navigate }) {
     setBusyKey(`dok-${item.id}`);
     setNotice(null);
     try {
-      await api.patch(`/dokumentasi/${item.id}`, {
-        judul: item.judul,
-        bidang: item.bidang,
-        kutipan: item.kutipan,
-        tanggal_selesai: toDateInputValue(item.tanggal_selesai),
-        status: item.status,
-        ...patch,
+      const formData = new FormData();
+      formData.append('judul', item.judul);
+      formData.append('bidang', item.bidang);
+      formData.append('kutipan', item.kutipan);
+      formData.append('tanggal_selesai', toDateInputValue(item.tanggal_selesai));
+      formData.append('status', item.status);
+      if (patch?.foto) formData.append('foto', patch.foto);
+      await api.patch(`/dokumentasi/${item.id}`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
       setNotice({ type: 'ok', text: successText });
       await loadTestimoni();
@@ -779,7 +912,7 @@ export default function TestimoniView({ navigate }) {
               <Input
                 id="ulasan-nama"
                 type="text"
-                maxLength={80}
+                maxLength={100}
                 placeholder="Contoh: Nadia Puspita"
                 value={ulasanForm.nama_pelanggan}
                 onChange={(event) =>
@@ -810,7 +943,7 @@ export default function TestimoniView({ navigate }) {
               <Textarea
                 id="ulasan-isi"
                 rows={3}
-                maxLength={1000}
+                maxLength={500}
                 placeholder="Tulis ulasan pelanggan."
                 value={ulasanForm.isi_ulasan}
                 onChange={(event) =>

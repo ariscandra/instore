@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Menu, MessageSquare, Moon, Sun, X } from 'lucide-react';
-import MetallicLogo from '../MetallicLogo/MetallicLogo';
+import BrandLogo from '../BrandLogo';
 import { useTheme } from '../../hooks/useTheme';
 import { cn } from '../../lib/utils';
 
@@ -71,9 +71,7 @@ export default function Navbar({ route, navigate }) {
             go('/');
           }}
         >
-          <span aria-hidden="true">
-            <MetallicLogo lightMode={light} />
-          </span>
+          <BrandLogo variant="full" className="h-8 sm:h-9" />
         </a>
 
         <nav className="hidden flex-1 items-center justify-center gap-1 md:flex" aria-label="Navigasi utama">

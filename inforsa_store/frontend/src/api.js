@@ -29,6 +29,7 @@ api.interceptors.request.use((config) => {
 
 export function getApiError(error, fallback = 'Terjadi kesalahan. Coba lagi.') {
   if (error?.response?.data?.error) return error.response.data.error;
+  if (error?.response?.data?.message) return error.response.data.message;
   if (error?.code === 'ECONNABORTED') return 'Permintaan melewati batas waktu.';
   if (!error?.response) return 'Tidak dapat terhubung ke server. Pastikan backend berjalan.';
   return fallback;
