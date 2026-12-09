@@ -29,6 +29,19 @@ Yang berikutnya adalah P8, pencarian kode oleh customer. Setelah itu menyusul ka
 
 Pembayaran, WhatsApp, Instagram, spreadsheet hidup, dan status kelima tidak masuk prototype ini.
 
+## AI Engineering
+
+### 1. Problem Statement
+
+Ada dua fitur AI yang dikembangkan untuk membantu customer mendapatkan informasi dan konfirmasi pesanan.
+
+1. **Kalimat konfirmasi pesanan.** Sistem menggunakan Generative AI untuk menyusun informasi pesanan menjadi kalimat konfirmasi yang mudah dipahami customer. Kalimat tersebut menyatakan bahwa pesanan sedang diproses.
+
+2. **Chatbot.** Customer dapat bertanya mengenai informasi dasar, seperti cara pemesanan dan pemilihan jadwal. Pertanyaan diteruskan melalui server aplikasi ke layanan AI. Jika layanan AI mengalami kendala, sistem menggunakan jawaban alternatif yang sudah disiapkan.
+
+Kedua fitur menggunakan data dummy untuk kebutuhan demonstrasi. AI tidak digunakan untuk mengambil keputusan
+bisnis secara mandiri.
+
 ## Yang perlu terpasang
 
 - Node.js 20 atau lebih baru. Perintah `--env-file` dipakai untuk membaca `.env`. Mesin pengembangan saat ini memakai Node 24.
