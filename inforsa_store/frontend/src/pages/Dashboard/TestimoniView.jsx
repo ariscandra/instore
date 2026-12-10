@@ -240,7 +240,24 @@ function DokumentasiCard({ item, busy, onApprove, onHide, onSave, onDelete }) {
     [],
   );
 
+  function clearPreviewUrl() {
+    if (previewRevokeRef.current) {
+      URL.revokeObjectURL(previewRevokeRef.current);
+      previewRevokeRef.current = null;
+    }
+    setPreviewUrl('');
+  }
+
+  function resetFotoState() {
+    clearPreviewUrl();
+    setFotoBaru(null);
+    setDraft((current) => ({ ...current, foto: null }));
+    setFotoEditError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }
+
   function startEdit() {
+    resetFotoState();
     setDraft({
       judul: item.judul,
       bidang: item.bidang,
@@ -248,62 +265,51 @@ function DokumentasiCard({ item, busy, onApprove, onHide, onSave, onDelete }) {
       tanggal_selesai: toDateInputValue(item.tanggal_selesai),
       foto: null,
     });
-    setFotoBaru(null);
-    setPreviewUrl('');
-    setFotoEditError('');
-    if (fileInputRef.current) fileInputRef.current.value = '';
     setEditing(true);
   }
 
   function handleFotoBaruChange(event) {
     const picked = event.target.files?.[0] || null;
     if (!picked) {
-      setFotoBaru(null);
-      setDraft((current) => ({ ...current, foto: null }));
-      setPreviewUrl('');
+      resetFotoState();
       return;
     }
 
     const dotIndex = picked.name.lastIndexOf('.');
     const ext = dotIndex >= 0 ? picked.name.slice(dotIndex).toLowerCase() : '';
     if (!FOTO_ACCEPT.includes(ext)) {
-      setFotoEditError('Format foto tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.');
       event.target.value = '';
-      setFotoBaru(null);
-      setDraft((current) => ({ ...current, foto: null }));
-      setPreviewUrl('');
+      resetFotoState();
+      setFotoEditError('Format foto tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.');
       return;
     }
     if (picked.size > FOTO_MAX_BYTES) {
-      setFotoEditError('Ukuran foto maksimal 5 MB.');
       event.target.value = '';
-      setFotoBaru(null);
-      setDraft((current) => ({ ...current, foto: null }));
-      setPreviewUrl('');
+      resetFotoState();
+      setFotoEditError('Ukuran foto maksimal 5 MB.');
       return;
     }
 
     setFotoEditError('');
     setFotoBaru(picked);
     setDraft((current) => ({ ...current, foto: picked }));
-    setPreviewUrl((current) => {
-      if (current) URL.revokeObjectURL(current);
-      return URL.createObjectURL(picked);
-    });
+    if (previewRevokeRef.current) URL.revokeObjectURL(previewRevokeRef.current);
+    const nextPreviewUrl = URL.createObjectURL(picked);
+    previewRevokeRef.current = nextPreviewUrl;
+    setPreviewUrl(nextPreviewUrl);
   }
 
   function cancelFotoChange() {
-    setFotoBaru(null);
-    setDraft((current) => ({ ...current, foto: null }));
-    setPreviewUrl('');
-    setFotoEditError('');
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    resetFotoState();
   }
 
   async function saveEdit(event) {
     event.preventDefault();
     const ok = await onSave(item, draft);
-    if (ok) setEditing(false);
+    if (ok) {
+      resetFotoState();
+      setEditing(false);
+    }
   }
 
   return (
@@ -470,7 +476,10 @@ function DokumentasiCard({ item, busy, onApprove, onHide, onSave, onDelete }) {
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setEditing(false)}
+                onClick={() => {
+                  resetFotoState();
+                  setEditing(false);
+                }}
                 disabled={busy}
               >
                 <X size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -754,18 +763,42 @@ export default function TestimoniView({ navigate }) {
     setBusyKey(`dok-${item.id}`);
     setNotice(null);
     try {
+      const next = {
+        judul: patch?.judul ?? item.judul,
+        bidang: patch?.bidang ?? item.bidang,
+        kutipan: patch?.kutipan ?? item.kutipan,
+        tanggal_selesai: patch?.tanggal_selesai ?? item.tanggal_selesai,
+        status: patch?.status ?? item.status,
+      };
       const formData = new FormData();
-      formData.append('judul', item.judul);
-      formData.append('bidang', item.bidang);
-      formData.append('kutipan', item.kutipan);
-      formData.append('tanggal_selesai', toDateInputValue(item.tanggal_selesai));
-      formData.append('status', item.status);
+      formData.append('judul', next.judul);
+      formData.append('bidang', next.bidang);
+      formData.append('kutipan', next.kutipan);
+      formData.append('tanggal_selesai', toDateInputValue(next.tanggal_selesai));
+      formData.append('status', next.status);
       if (patch?.foto) formData.append('foto', patch.foto);
-      await api.patch(`/dokumentasi/${item.id}`, formData, {
+
+      const response = await api.patch(`/dokumentasi/${item.id}`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
+      const saved = response.data?.data ?? response.data?.dokumentasi ?? {};
+      const updated = { ...item, ...next, ...saved };
+
+      if (patch?.foto && updated.foto_url) {
+        updated.foto_url = `${updated.foto_url}${updated.foto_url.includes('?') ? '&' : '?'}t=${Date.now()}`;
+      }
+
+      setDokumentasi((current) =>
+        current.map((row) => (row.id === item.id ? { ...row, ...updated } : row)),
+      );
       setNotice({ type: 'ok', text: successText });
       await loadTestimoni();
+
+      if (patch?.foto && updated.foto_url) {
+        setDokumentasi((current) =>
+          current.map((row) => (row.id === item.id ? { ...row, foto_url: updated.foto_url } : row)),
+        );
+      }
       return true;
     } catch (error) {
       if (handleAuthError(error)) return false;

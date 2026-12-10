@@ -1761,7 +1761,12 @@ app.patch(
         fs.unlink(path.join(UPLOAD_TESTIMONI_DIR, path.basename(current.foto_url)), () => {});
       }
 
-      res.json(result.rows[0]);
+      const updated = result.rows[0];
+      res.json({
+        message: 'Dokumentasi berhasil diperbarui.',
+        data: updated,
+        dokumentasi: updated,
+      });
     } catch (err) {
       removeUploaded();
       res.status(500).json({ error: err.message });

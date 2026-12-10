@@ -7,6 +7,7 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node index.js",
     "seed": "node seed.js",
+    "seed:pesanan": "node seed-pesanan.js",
     "migrate": "node migrate.js",
     "dev": "nodemon index.js"
   },
