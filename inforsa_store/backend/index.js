@@ -1155,13 +1155,41 @@ function chatPriceList(services) {
     .join('\n');
 }
 
+
 function serviceMatchesCategory(service, category) {
-  if (category === 'Servis') return service.jenis_layanan === 'Servis';
-  if (category === 'Konveksi') return service.jenis_layanan === 'Konveksi';
-  if (category === 'PDH') return service.id_layanan === 'L14';
-  if (category === 'Lanyard') return service.id_layanan === 'L13';
+  const nama = String(service.nama_layanan || '').toLowerCase();
+  const kode = String(service.kode_layanan || '').toLowerCase();
+  const jenis = String(service.jenis_layanan || '').toLowerCase();
+  const id = String(service.id_layanan || '').toUpperCase();
+
+  if (category === 'Servis') {
+    return jenis === 'servis';
+  }
+
+  if (category === 'Konveksi') {
+    return jenis === 'konveksi';
+  }
+
+  if (category === 'PDH') {
+    return (
+      nama.includes('pdh') ||
+      nama.includes('kemeja organisasi') ||
+      kode.includes('pdh') ||
+      id === 'L14'
+    );
+  }
+
+  if (category === 'Lanyard') {
+    return (
+      nama.includes('lanyard') ||
+      kode.includes('lny') ||
+      id === 'L13'
+    );
+  }
+
   return false;
 }
+
 
 function serviceCategoriesFromText(text) {
   const categories = [];
@@ -1383,26 +1411,61 @@ async function buildChatReply(rawMessage) {
     };
   }
 
-  const wantsService = /\b(layanan|jasa|katalog|servis|service|konveksi|pdh|lanyard|kaos|hoodie|kemeja|jaket|laptop|handphone|hp|windows|linux|office|multimedia|tuneup|maintenance|semut|bluescreen|bsod|wifi|ssd|ram|rakit|keyboard|layar|baterai|engsel|mainboard|printer|backup|encrypted|konsul|install|repair|cleaning)\b/i.test(
-    text,
-  );
+  const wantsService =
+    /\b(layanan|jasa|katalog|servis|service|konveksi|pdh|lanyard|kaos|hoodie|kemeja|jaket|laptop|handphone|hp|windows|linux|office|multimedia|tuneup|maintenance|semut|bluescreen|bsod|wifi|ssd|ram|rakit|keyboard|layar|baterai|engsel|mainboard|printer|backup|encrypted|konsul|install|repair|cleaning)\b/i.test(
+      text,
+    );
+
   if (wantsService) {
     const services = await loadActiveServices();
     const categories = serviceCategoriesFromText(text);
-    const selected = categories.length
-      ? services.filter((service) =>
-          categories.some((category) => serviceMatchesCategory(service, category)),
-        )
-      : services;
-    const label = categories.length > 0 ? categories.join(' / ') : 'Servis dan Konveksi';
+
+    let selected = [];
+
+    // Jika pengguna menyebut layanan spesifik,
+    // tampilkan hanya layanan yang sesuai.
+    if (categories.includes('Lanyard')) {
+      selected = services.filter((service) =>
+        serviceMatchesCategory(service, 'Lanyard'),
+      );
+    } else if (categories.includes('PDH')) {
+      selected = services.filter((service) =>
+        serviceMatchesCategory(service, 'PDH'),
+      );
+    } else if (categories.includes('Servis')) {
+      selected = services.filter((service) =>
+        serviceMatchesCategory(service, 'Servis'),
+      );
+    } else if (categories.includes('Konveksi')) {
+      selected = services.filter((service) =>
+        serviceMatchesCategory(service, 'Konveksi'),
+      );
+    } else {
+      selected = services;
+    }
+
+    if (selected.length === 0) {
+      return {
+        ...base,
+        intent: 'services',
+        reply:
+          'Maaf, layanan yang kamu cari belum ditemukan. Silakan hubungi admin INFORSA STORE untuk informasi lebih lanjut.',
+      };
+    }
+
+    const label = categories.length
+      ? categories[0]
+      : 'Servis dan Konveksi';
+
     return {
       ...base,
       intent: 'services',
-      reply: `Katalog aktif ${label}:\n${chatPriceList(
+      reply: `Berikut layanan ${label} yang sesuai dengan kebutuhanmu:\n${chatPriceList(
         selected,
       )}\n\nBuka /servis atau /konveksi untuk memilih layanan dan mengirim pesanan.`,
     };
   }
+
 
   return {
     ...base,
@@ -2789,16 +2852,134 @@ app.post(
 );
 
 
-app.post('/api/v1/chat', async (req, res) => {
+
+
+app.post('/api/v1/ai/chat', async (req, res) => {
   try {
-    const result = await buildChatReply(req.body?.message);
-    res.json(result);
-  } catch {
-    res.status(500).json({
-      error: 'FAQ chat sedang tidak dapat memuat data. Coba lagi atau hubungi Contact Person.',
+    const message = String(req.body?.message ?? '').trim();
+
+    // Validasi pesan customer
+    if (!message) {
+      return res.status(400).json({
+        error: 'Pesan tidak boleh kosong.',
+      });
+    }
+
+    if (message.length > 600) {
+      return res.status(400).json({
+        error: 'Pesan terlalu panjang. Maksimal 600 karakter.',
+      });
+    }
+
+    // Normalisasi teks
+    const normalize = (value) =>
+      String(value ?? '')
+        .toLocaleLowerCase('id-ID')
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const normalizedMessage = normalize(message);
+    const searchableMessage = ` ${normalizedMessage} `;
+
+    // Ambil layanan aktif dari tabel layanan
+    const serviceResult = await pool.query(`
+      SELECT
+        id_layanan,
+        kode_layanan,
+        nama_layanan,
+        jenis_layanan,
+        kategori_perangkat,
+        sub_kategori,
+        harga_rp,
+        harga_mulai
+      FROM layanan
+      WHERE aktif = TRUE
+      ORDER BY id_layanan ASC
+    `);
+
+    const services = serviceResult.rows;
+
+    // Ambil keyword aktif langsung dari database
+    const keywordResult = await pool.query(`
+      SELECT
+        kl.id_layanan,
+        kl.keyword
+      FROM keyword_layanan AS kl
+      INNER JOIN layanan AS l
+        ON l.id_layanan = kl.id_layanan
+      WHERE kl.aktif = TRUE
+        AND l.aktif = TRUE
+      ORDER BY kl.id_layanan ASC, kl.id_keyword ASC
+    `);
+
+    const matchedIds = new Set();
+
+    // Cocokkan keyword dari database dengan pesan customer
+    for (const row of keywordResult.rows) {
+      const keyword = normalize(row.keyword);
+
+      if (!keyword) continue;
+
+      if (searchableMessage.includes(` ${keyword} `)) {
+        matchedIds.add(String(row.id_layanan).trim());
+      }
+    }
+
+    // Pencocokan tambahan berdasarkan nama, kode,
+    // kategori, dan subkategori layanan
+    for (const service of services) {
+      const fields = [
+        service.nama_layanan,
+        service.kode_layanan,
+        service.kategori_perangkat,
+        service.sub_kategori,
+      ];
+
+      const matched = fields.some((field) => {
+        const value = normalize(field);
+        return value && searchableMessage.includes(` ${value} `);
+      });
+
+      if (matched) {
+        matchedIds.add(String(service.id_layanan).trim());
+      }
+    }
+
+    // Ambil layanan yang cocok
+    const recommendations = services.filter((service) =>
+      matchedIds.has(String(service.id_layanan).trim())
+    );
+
+    let reply;
+
+    if (recommendations.length > 0) {
+      const serviceNames = recommendations
+        .map((service) => service.nama_layanan)
+        .join(', ');
+
+      reply = `Berdasarkan kebutuhan yang kamu sampaikan, berikut rekomendasi layanan INFORSA STORE yang sesuai: ${serviceNames}. Silakan pilih layanan tersebut untuk melihat detail dan melanjutkan pemesanan.`;
+    } else {
+      reply =
+        'Maaf, saya belum menemukan layanan yang sesuai dengan kebutuhanmu. Bisa jelaskan lebih detail produk atau kendala perangkat yang kamu alami?';
+    }
+
+    return res.json({
+      success: true,
+      mode: 'dummy-ai',
+      message,
+      reply,
+      recommendations,
+    });
+  } catch (err) {
+    console.error('Dummy AI error:', err);
+
+    return res.status(500).json({
+      error: 'Maaf, asisten virtual sedang mengalami kendala.',
     });
   }
 });
+
 
 // ----------------------------------------------------------------- staff API
 
