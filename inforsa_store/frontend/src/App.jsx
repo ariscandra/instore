@@ -9,6 +9,8 @@ import Obrolan from './pages/Obrolan/Obrolan';
 import Testimoni from './pages/Testimoni/Testimoni';
 import Masuk from './pages/Masuk/Masuk';
 import Dashboard from './pages/Dashboard/Dashboard';
+import KebijakanPrivasi from './pages/Legal/KebijakanPrivasi';
+import SyaratKetentuan from './pages/Legal/SyaratKetentuan';
 import { Button } from './components/ui/button';
 
 const PAGE_TITLES = {
@@ -20,6 +22,8 @@ const PAGE_TITLES = {
   '/cek-status': 'Cek Status Pesanan | INFORSA STORE',
   '/obrolan': 'Pusat Bantuan | INFORSA STORE',
   '/testimoni': 'Testimoni & Ulasan | INFORSA STORE',
+  '/kebijakan-privasi': 'Kebijakan Privasi | INFORSA STORE',
+  '/syarat-ketentuan': 'Syarat Ketentuan | INFORSA STORE',
   '/masuk': 'Masuk Staf | INFORSA STORE',
   '/admin/login': 'Masuk Staf | INFORSA STORE',
   '/staff/login': 'Masuk Staf | INFORSA STORE',
@@ -157,6 +161,10 @@ export default function App() {
     screen = <Obrolan navigate={route.navigate} />;
   } else if (route.path === '/testimoni') {
     screen = <Testimoni navigate={route.navigate} />;
+  } else if (route.path === '/kebijakan-privasi') {
+    screen = <KebijakanPrivasi />;
+  } else if (route.path === '/syarat-ketentuan') {
+    screen = <SyaratKetentuan />;
   } else {
     screen = <NotFoundScreen navigate={route.navigate} />;
   }

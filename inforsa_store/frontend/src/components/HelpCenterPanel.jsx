@@ -25,12 +25,12 @@ const FAQS = [
   {
     question: 'Format file desain apa saja yang diterima untuk konveksi?',
     answer:
-      'Anda wajib melampirkan file desain saat memesan (format PNG, JPG, PDF, ZIP, AI, atau CDR) agar tim konveksi bisa langsung mengecek detail bordir maupun sablon.',
+      'Anda wajib melampirkan file desain saat memesan (format PNG, JPG, WEBP, PDF, atau ZIP) agar tim konveksi bisa langsung mengecek detail bordir maupun sablon. File mentah AI atau CDR bisa diarsipkan ke ZIP terlebih dahulu.',
   },
   {
     question: 'Bagaimana cara mengecek progres pesanan saya?',
     answer:
-      'Masukkan kode tiket (contoh: INS-0412) pada kolom Cek Status Pesanan di Beranda atau menu Cek Pesanan di bagian atas halaman.',
+      'Masukkan kode tiket (contoh: INF-261209-001) pada kolom Cek Status Pesanan di Beranda atau menu Cek Pesanan di bagian atas halaman.',
   },
 ];
 
@@ -79,14 +79,15 @@ export default function HelpCenterPanel({ className }) {
     setSending(true);
 
     try {
-      const response = await api.post('/chat', { message: text });
+      const response = await api.post('/ai/chat', { message: text });
       const reply = String(response.data?.reply || '').trim();
+      const recommendations = response.data?.recommendations || [];
       setMessages((current) => [
         ...current,
         {
           id: nextMessageId(idRef),
           role: 'bot',
-          text: reply || 'Pertanyaan belum dapat dijawab. Coba tulis dengan kalimat yang lebih spesifik.',
+          text: reply || 'Pertanyaan belum dapat dijawab. Coba tulis dengan kalimat yang lebih spesifik.', recommendations,
         },
       ]);
     } catch (error) {
@@ -164,6 +165,29 @@ export default function HelpCenterPanel({ className }) {
                   <p className="whitespace-pre-line break-words rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm leading-relaxed">
                     {message.text}
                   </p>
+                  {message.recommendations?.length > 0 && (
+                  <div className="mt-3 grid gap-2">
+                    <p className="text-sm font-semibold text-ink">
+                      Rekomendasi Layanan
+                    </p>
+                    {message.recommendations.map((item) => (
+                      <div
+                        key={item.id_layanan}
+                        className="rounded-xl border border-hairline bg-surface p-3"
+                      >
+                        <p className="text-sm font-semibold text-ink">
+                          {item.nama_layanan}
+                        </p>
+                        <p className="mt-1 text-xs text-quiet">
+                          {item.jenis_layanan} · {item.kode_layanan}
+                        </p>
+                        <p className="mt-2 text-sm font-medium text-ink">
+                          Rp{Number(item.harga_rp).toLocaleString('id-ID')}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 </div>
               </div>
             ),

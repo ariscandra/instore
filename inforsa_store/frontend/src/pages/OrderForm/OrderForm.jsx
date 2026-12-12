@@ -31,7 +31,7 @@ import { Textarea } from '../../components/ui/textarea';
 import { cn } from '../../lib/utils';
 
 const SIZE_KEYS = KONVEKSI_SIZE_KEYS;
-const DESIGN_ACCEPT = ['.png', '.jpg', '.jpeg', '.pdf', '.zip', '.ai', '.cdr'];
+const DESIGN_ACCEPT = ['.png', '.jpg', '.jpeg', '.webp', '.pdf', '.zip'];
 
 // Katalog Servis resmi INSERVICE (dipakai sebagai fallback pencarian layanan).
 export { SERVIS_CATALOG } from '../../data/servisCatalog';
@@ -288,7 +288,7 @@ export default function OrderForm({ route, navigate }) {
     if (!DESIGN_ACCEPT.includes(ext)) {
       setErrors((current) => ({
         ...current,
-        file: 'Format file tidak didukung. Gunakan PNG, JPG, JPEG, PDF, ZIP, AI, atau CDR.',
+        file: 'Format file tidak didukung. Gunakan PNG, JPG, JPEG, PDF, atau ZIP. File mentah AI/CDR bisa diarsipkan ke ZIP.',
       }));
       event.target.value = '';
       setFile(null);
@@ -445,7 +445,7 @@ export default function OrderForm({ route, navigate }) {
           id="nama_customer"
           name="nama_customer"
           type="text"
-          maxLength={60}
+          maxLength={100}
           autoComplete="name"
           placeholder="Contoh: Budi Santoso"
           value={nama}
@@ -677,7 +677,7 @@ export default function OrderForm({ route, navigate }) {
         <Upload size={20} strokeWidth={1.75} aria-hidden="true" />
         <span className="text-sm font-medium">{file ? file.name : 'Pilih file desain'}</span>
         <span className="text-[0.8125rem] leading-relaxed text-muted">
-          PNG, JPG, JPEG, PDF, ZIP, AI, CDR · maks 15 MB
+          Format didukung: PNG, JPG, WEBP, PDF, atau ZIP (untuk file mentah AI/CDR silakan arsipkan ke ZIP). Maksimal 15 MB.
         </span>
         <input
           id="desain"
@@ -714,7 +714,7 @@ export default function OrderForm({ route, navigate }) {
       <Textarea
         id="catatan"
         rows={3}
-        maxLength={300}
+        maxLength={500}
         placeholder={
           isServis
             ? 'Jelaskan keluhan perangkat atau detail tambahan pesanan.'
@@ -799,7 +799,7 @@ export default function OrderForm({ route, navigate }) {
             </div>
           ) : !service ? (
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight">Pesan Layanan</h1>
+              <h2 className="text-2xl font-semibold tracking-tight">Pesan Layanan</h2>
               <p className="mt-2.5 text-sm text-muted">
                 Pilih layanan dari katalog Servis atau Konveksi terlebih dahulu.
               </p>

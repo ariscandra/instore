@@ -1,5 +1,6 @@
 ﻿const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
@@ -22,6 +23,14 @@ const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || 'inforsa-store-development-secret';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '8h';
 
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  }),
+);
+app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173' }));
+app.use(express.json({ limit: '1mb' }));
+
 const UPLOAD_ROOT = path.join(__dirname, 'uploads');
 const UPLOAD_DESAIN_DIR = path.join(UPLOAD_ROOT, 'desain');
 const UPLOAD_TESTIMONI_DIR = path.join(UPLOAD_ROOT, 'testimoni');
@@ -32,20 +41,27 @@ const MAX_TESTIMONI_BYTES = 5 * 1024 * 1024;
 const MAX_BUKTI_BYTES = 5 * 1024 * 1024;
 const QRIS_PLACEHOLDER_PATH = path.join(UPLOAD_QRIS_DIR, 'qris-placeholder.svg');
 const QRIS_PLACEHOLDER_URL = '/uploads/qris/qris-placeholder.svg';
-const ALLOWED_DESAIN_EXT = new Set([
-  '.png',
-  '.jpg',
-  '.jpeg',
-  '.webp',
-  '.svg',
-  '.pdf',
-  '.cdr',
-  '.ai',
-  '.psd',
-  '.zip',
+const ALLOWED_DESAIN_MIME = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+  'application/zip',
+  'application/x-zip-compressed',
 ]);
-const ALLOWED_TESTIMONI_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
-const ALLOWED_BUKTI_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MIME_EXTENSION = new Map([
+  ['image/jpeg', '.jpg'],
+  ['image/png', '.png'],
+  ['image/webp', '.webp'],
+  ['application/pdf', '.pdf'],
+  ['application/zip', '.zip'],
+  ['application/x-zip-compressed', '.zip'],
+]);
+
+function uploadExtension(file) {
+  return MIME_EXTENSION.get(String(file?.mimetype ?? '').toLowerCase()) || '';
+}
 const QRIS_PLACEHOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720" role="img" aria-label="Placeholder QRIS INFORSA STORE">
   <rect width="720" height="720" fill="#FAFAF8"/>
   <rect x="48" y="48" width="624" height="624" rx="24" fill="none" stroke="#0c0a08" stroke-opacity="0.12" stroke-width="2"/>
@@ -58,6 +74,7 @@ const QRIS_PLACEHOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="720
 </svg>
 `;
 const SIZE_KEYS = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'XXXXL'];
+const MAX_ORDER_QTY = 2000;
 const JUMBO_SURCHARGE_STEP = 10000;
 const SESI_KEDATANGAN = ['Pagi', 'Siang', 'Sore'];
 const BAHAN_ALIASES = new Map([
@@ -82,16 +99,14 @@ const uploadDesain = multer({
   storage: multer.diskStorage({
     destination: (req, file, cb) => cb(null, UPLOAD_DESAIN_DIR),
     filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase();
-      cb(null, `${Date.now()}-${crypto.randomUUID()}${ext}`);
+      cb(null, `${Date.now()}-${crypto.randomUUID()}${uploadExtension(file)}`);
     },
   }),
   limits: { fileSize: MAX_DESAIN_BYTES, files: 1 },
   fileFilter: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    if (!ALLOWED_DESAIN_EXT.has(ext)) {
+    if (!ALLOWED_DESAIN_MIME.has(String(file.mimetype).toLowerCase())) {
       const error = new Error(
-        'Format file desain tidak didukung. Gunakan PNG, JPG, JPEG, PDF, ZIP, AI, atau CDR.',
+        'Format file desain tidak didukung. Gunakan PNG, JPG, JPEG, WEBP, PDF, atau ZIP.',
       );
       error.status = 400;
       return cb(error);
@@ -104,14 +119,12 @@ const uploadTestimoni = multer({
   storage: multer.diskStorage({
     destination: (req, file, cb) => cb(null, UPLOAD_TESTIMONI_DIR),
     filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase();
-      cb(null, `${Date.now()}-${crypto.randomUUID()}${ext}`);
+      cb(null, `${Date.now()}-${crypto.randomUUID()}${uploadExtension(file)}`);
     },
   }),
   limits: { fileSize: MAX_TESTIMONI_BYTES, files: 1 },
   fileFilter: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    if (!ALLOWED_TESTIMONI_EXT.has(ext)) {
+    if (!ALLOWED_IMAGE_MIME.has(String(file.mimetype).toLowerCase())) {
       const error = new Error('Format foto tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.');
       error.status = 400;
       return cb(error);
@@ -125,14 +138,12 @@ function createImageUpload(dir, maxBytes, label) {
     storage: multer.diskStorage({
       destination: (req, file, cb) => cb(null, dir),
       filename: (req, file, cb) => {
-        const ext = path.extname(file.originalname).toLowerCase();
-        cb(null, `${Date.now()}-${crypto.randomUUID()}${ext}`);
+        cb(null, `${Date.now()}-${crypto.randomUUID()}${uploadExtension(file)}`);
       },
     }),
     limits: { fileSize: maxBytes, files: 1 },
     fileFilter: (req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase();
-      if (!ALLOWED_BUKTI_EXT.has(ext)) {
+      if (!ALLOWED_IMAGE_MIME.has(String(file.mimetype).toLowerCase())) {
         const error = new Error(
           `Format ${label} tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.`,
         );
@@ -147,9 +158,60 @@ function createImageUpload(dir, maxBytes, label) {
 const uploadQris = createImageUpload(UPLOAD_QRIS_DIR, MAX_BUKTI_BYTES, 'gambar QRIS');
 const uploadBukti = createImageUpload(UPLOAD_BUKTI_DIR, MAX_BUKTI_BYTES, 'bukti pembayaran');
 
-app.use(cors());
-app.use(express.json({ limit: '200kb' }));
 app.use('/uploads', express.static(UPLOAD_ROOT));
+
+function createRateLimiter({ windowMs, max, message, standardHeaders = true, legacyHeaders = false }) {
+  const buckets = new Map();
+
+  return function rateLimit(req, res, next) {
+    const key = req.ip || req.socket?.remoteAddress || 'unknown';
+    const now = Date.now();
+    let bucket = buckets.get(key);
+
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      buckets.set(key, bucket);
+    }
+
+    bucket.count += 1;
+
+    if (buckets.size > 5000) {
+      for (const [bucketKey, value] of buckets) {
+        if (value.resetAt <= now) buckets.delete(bucketKey);
+      }
+    }
+
+    if (standardHeaders) {
+      res.setHeader('RateLimit-Limit', String(max));
+      res.setHeader('RateLimit-Remaining', String(Math.max(0, max - bucket.count)));
+      res.setHeader('RateLimit-Reset', String(Math.ceil(bucket.resetAt / 1000)));
+    }
+
+    if (bucket.count > max) {
+      const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+      res.set('Retry-After', String(retryAfter));
+      return sendError(res, 429, message);
+    }
+
+    return next();
+  };
+}
+
+const loginRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Terlalu banyak percobaan masuk. Coba lagi dalam 15 menit.',
+});
+const orderRateLimit = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 8,
+  message: 'Terlalu banyak pesanan dari alamat ini. Coba lagi dalam 10 menit.',
+});
+const uploadRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Terlalu banyak unggahan bukti pembayaran. Coba lagi dalam 15 menit.',
+});
 
 let schemaPromise = null;
 function ensureSchema() {
@@ -174,6 +236,7 @@ function ensureSchema() {
         ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS waktu_upload_dp TIMESTAMPTZ;
         ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS dp_terverifikasi BOOLEAN NOT NULL DEFAULT FALSE;
         ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS alasan_tolak_dp TEXT;
+        ALTER TABLE pesanan ALTER COLUMN nama_customer TYPE VARCHAR(100);
 
         ALTER TABLE pesanan DROP CONSTRAINT IF EXISTS pesanan_status_check;
         ALTER TABLE pesanan ALTER COLUMN status TYPE VARCHAR(30);
@@ -238,6 +301,7 @@ function ensureSchema() {
         ALTER TABLE ulasan_pelanggan ADD COLUMN IF NOT EXISTS kode_pesanan VARCHAR(24);
         ALTER TABLE ulasan_pelanggan ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'approved';
         ALTER TABLE ulasan_pelanggan ALTER COLUMN status SET DEFAULT 'pending';
+        ALTER TABLE ulasan_pelanggan ALTER COLUMN nama_pelanggan TYPE VARCHAR(100);
 
         CREATE INDEX IF NOT EXISTS idx_dokumentasi_status ON dokumentasi_testimoni (status, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_ulasan_status ON ulasan_pelanggan (status, created_at DESC);
@@ -281,6 +345,17 @@ const STATUS_ALIASES = new Map([
   ['Menunggu', 'Menunggu Konfirmasi'],
   ['Dikonfirmasi', 'Diproses'],
 ]);
+const STATUS_TRANSITIONS = {
+  Servis: {
+    'Menunggu Konfirmasi': ['Diproses', 'Ditolak'],
+    Diproses: ['Selesai'],
+  },
+  Konveksi: {
+    'Menunggu Konfirmasi': ['Menunggu Pembayaran DP', 'Ditolak'],
+    'Menunggu Pembayaran DP': ['Diproses'],
+    Diproses: ['Selesai'],
+  },
+};
 const ALLOWED_PERANGKAT = ['Handphone', 'Laptop'];
 const STAFF_ROLES = ['admin', 'teknisi', 'konveksi'];
 const SLOT_TIMES = ['09:00', '10:00', '11:00', '13:00', '15:00', '16:00'];
@@ -646,8 +721,8 @@ function normalizeNama(value) {
     .trim();
 
   if (!name) return { error: 'Nama wajib diisi.' };
-  if (name.length < 2 || name.length > 60) {
-    return { error: 'Nama harus 2â€“60 karakter.' };
+  if (name.length < 2 || name.length > 100) {
+    return { error: 'Nama harus 2 sampai 100 karakter.' };
   }
 
   const titleCase = name
@@ -768,6 +843,9 @@ function normalizeJumlah(value) {
   if (!Number.isInteger(jumlah) || jumlah < 1) {
     return { error: 'Jumlah minimal 1.' };
   }
+  if (jumlah > MAX_ORDER_QTY) {
+    return { error: `Jumlah maksimal ${MAX_ORDER_QTY} pcs per pesanan.` };
+  }
   return { value: jumlah };
 }
 
@@ -803,6 +881,9 @@ function normalizeDetailUkuran(value) {
   const total = Object.values(sizes).reduce((sum, jumlah) => sum + jumlah, 0);
   if (total < 1) {
     return { error: 'Isi minimal 1 unit pada rincian ukuran.' };
+  }
+  if (total > MAX_ORDER_QTY) {
+    return { error: `Total kuantitas maksimal ${MAX_ORDER_QTY} pcs per pesanan.` };
   }
 
   return { value: { sizes, total } };
@@ -1074,13 +1155,41 @@ function chatPriceList(services) {
     .join('\n');
 }
 
+
 function serviceMatchesCategory(service, category) {
-  if (category === 'Servis') return service.jenis_layanan === 'Servis';
-  if (category === 'Konveksi') return service.jenis_layanan === 'Konveksi';
-  if (category === 'PDH') return service.id_layanan === 'L14';
-  if (category === 'Lanyard') return service.id_layanan === 'L13';
+  const nama = String(service.nama_layanan || '').toLowerCase();
+  const kode = String(service.kode_layanan || '').toLowerCase();
+  const jenis = String(service.jenis_layanan || '').toLowerCase();
+  const id = String(service.id_layanan || '').toUpperCase();
+
+  if (category === 'Servis') {
+    return jenis === 'servis';
+  }
+
+  if (category === 'Konveksi') {
+    return jenis === 'konveksi';
+  }
+
+  if (category === 'PDH') {
+    return (
+      nama.includes('pdh') ||
+      nama.includes('kemeja organisasi') ||
+      kode.includes('pdh') ||
+      id === 'L14'
+    );
+  }
+
+  if (category === 'Lanyard') {
+    return (
+      nama.includes('lanyard') ||
+      kode.includes('lny') ||
+      id === 'L13'
+    );
+  }
+
   return false;
 }
+
 
 function serviceCategoriesFromText(text) {
   const categories = [];
@@ -1302,26 +1411,61 @@ async function buildChatReply(rawMessage) {
     };
   }
 
-  const wantsService = /\b(layanan|jasa|katalog|servis|service|konveksi|pdh|lanyard|kaos|hoodie|kemeja|jaket|laptop|handphone|hp|windows|linux|office|multimedia|tuneup|maintenance|semut|bluescreen|bsod|wifi|ssd|ram|rakit|keyboard|layar|baterai|engsel|mainboard|printer|backup|encrypted|konsul|install|repair|cleaning)\b/i.test(
-    text,
-  );
+  const wantsService =
+    /\b(layanan|jasa|katalog|servis|service|konveksi|pdh|lanyard|kaos|hoodie|kemeja|jaket|laptop|handphone|hp|windows|linux|office|multimedia|tuneup|maintenance|semut|bluescreen|bsod|wifi|ssd|ram|rakit|keyboard|layar|baterai|engsel|mainboard|printer|backup|encrypted|konsul|install|repair|cleaning)\b/i.test(
+      text,
+    );
+
   if (wantsService) {
     const services = await loadActiveServices();
     const categories = serviceCategoriesFromText(text);
-    const selected = categories.length
-      ? services.filter((service) =>
-          categories.some((category) => serviceMatchesCategory(service, category)),
-        )
-      : services;
-    const label = categories.length > 0 ? categories.join(' / ') : 'Servis dan Konveksi';
+
+    let selected = [];
+
+    // Jika pengguna menyebut layanan spesifik,
+    // tampilkan hanya layanan yang sesuai.
+    if (categories.includes('Lanyard')) {
+      selected = services.filter((service) =>
+        serviceMatchesCategory(service, 'Lanyard'),
+      );
+    } else if (categories.includes('PDH')) {
+      selected = services.filter((service) =>
+        serviceMatchesCategory(service, 'PDH'),
+      );
+    } else if (categories.includes('Servis')) {
+      selected = services.filter((service) =>
+        serviceMatchesCategory(service, 'Servis'),
+      );
+    } else if (categories.includes('Konveksi')) {
+      selected = services.filter((service) =>
+        serviceMatchesCategory(service, 'Konveksi'),
+      );
+    } else {
+      selected = services;
+    }
+
+    if (selected.length === 0) {
+      return {
+        ...base,
+        intent: 'services',
+        reply:
+          'Maaf, layanan yang kamu cari belum ditemukan. Silakan hubungi admin INFORSA STORE untuk informasi lebih lanjut.',
+      };
+    }
+
+    const label = categories.length
+      ? categories[0]
+      : 'Servis dan Konveksi';
+
     return {
       ...base,
       intent: 'services',
-      reply: `Katalog aktif ${label}:\n${chatPriceList(
+      reply: `Berikut layanan ${label} yang sesuai dengan kebutuhanmu:\n${chatPriceList(
         selected,
       )}\n\nBuka /servis atau /konveksi untuk memilih layanan dan mengirim pesanan.`,
     };
   }
+
 
   return {
     ...base,
@@ -1581,10 +1725,13 @@ app.post('/api/v1/dokumentasi', authMiddleware, uploadTestimoni.single('foto'), 
 app.patch(
   '/api/v1/dokumentasi/:id',
   authMiddleware,
-  uploadTestimoni.single('foto'),
+  uploadTestimoni.fields([
+    { name: 'foto', maxCount: 1 },
+    { name: 'gambar', maxCount: 1 },
+  ]),
   async (req, res) => {
     const id = parseId(req.params.id);
-    const uploaded = req.file || null;
+    const uploaded = req.files?.foto?.[0] || req.files?.gambar?.[0] || null;
     const removeUploaded = () => {
       if (uploaded?.path) fs.unlink(uploaded.path, () => {});
     };
@@ -1677,7 +1824,12 @@ app.patch(
         fs.unlink(path.join(UPLOAD_TESTIMONI_DIR, path.basename(current.foto_url)), () => {});
       }
 
-      res.json(result.rows[0]);
+      const updated = result.rows[0];
+      res.json({
+        message: 'Dokumentasi berhasil diperbarui.',
+        data: updated,
+        dokumentasi: updated,
+      });
     } catch (err) {
       removeUploaded();
       res.status(500).json({ error: err.message });
@@ -1721,14 +1873,14 @@ app.post('/api/v1/ulasan', optionalAuth, async (req, res) => {
     const layanan = String(body.layanan ?? '').trim();
     const isiUlasan = String(body.isi_ulasan ?? '').trim();
 
-    if (namaPelanggan.length < 2 || namaPelanggan.length > 80) {
-      return sendError(res, 400, 'Nama pelanggan harus 2 sampai 80 karakter.');
+    if (namaPelanggan.length < 2 || namaPelanggan.length > 100) {
+      return sendError(res, 400, 'Nama pelanggan harus 2 sampai 100 karakter.');
     }
     if (layanan.length < 2 || layanan.length > 120) {
       return sendError(res, 400, 'Layanan harus 2 sampai 120 karakter.');
     }
-    if (isiUlasan.length < 5 || isiUlasan.length > 1000) {
-      return sendError(res, 400, 'Isi ulasan harus 5 sampai 1000 karakter.');
+    if (isiUlasan.length < 5 || isiUlasan.length > 500) {
+      return sendError(res, 400, 'Isi ulasan harus 5 sampai 500 karakter.');
     }
 
     try {
@@ -1753,8 +1905,8 @@ app.post('/api/v1/ulasan', optionalAuth, async (req, res) => {
   const isiUlasan = String(body.isi_ulasan ?? '').trim();
 
   if (!kodePesananFinal) return sendError(res, 400, 'Kode pesanan wajib diisi.');
-  if (isiUlasan.length < 5 || isiUlasan.length > 1000) {
-    return sendError(res, 400, 'Isi ulasan harus 5 sampai 1000 karakter.');
+  if (isiUlasan.length < 5 || isiUlasan.length > 500) {
+    return sendError(res, 400, 'Isi ulasan harus 5 sampai 500 karakter.');
   }
 
   try {
@@ -1782,8 +1934,8 @@ app.post('/api/v1/ulasan', optionalAuth, async (req, res) => {
       120,
     );
     const namaPelanggan = String(body.nama_pelanggan ?? '').trim() || pesanan.nama_customer;
-    if (namaPelanggan.length < 2 || namaPelanggan.length > 80) {
-      return sendError(res, 400, 'Nama pelanggan harus 2 sampai 80 karakter.');
+    if (namaPelanggan.length < 2 || namaPelanggan.length > 100) {
+      return sendError(res, 400, 'Nama pelanggan harus 2 sampai 100 karakter.');
     }
 
     const result = await pool.query(
@@ -1824,14 +1976,14 @@ app.patch('/api/v1/ulasan/:id', authMiddleware, requireRole('admin'), async (req
     const isiUlasan = String(body.isi_ulasan ?? current.isi_ulasan ?? '').trim();
     const status = String(body.status ?? current.status ?? '').trim();
 
-    if (namaPelanggan.length < 2 || namaPelanggan.length > 80) {
-      return sendError(res, 400, 'Nama pelanggan harus 2 sampai 80 karakter.');
+    if (namaPelanggan.length < 2 || namaPelanggan.length > 100) {
+      return sendError(res, 400, 'Nama pelanggan harus 2 sampai 100 karakter.');
     }
     if (layanan.length < 2 || layanan.length > 120) {
       return sendError(res, 400, 'Layanan harus 2 sampai 120 karakter.');
     }
-    if (isiUlasan.length < 5 || isiUlasan.length > 1000) {
-      return sendError(res, 400, 'Isi ulasan harus 5 sampai 1000 karakter.');
+    if (isiUlasan.length < 5 || isiUlasan.length > 500) {
+      return sendError(res, 400, 'Isi ulasan harus 5 sampai 500 karakter.');
     }
     if (!['pending', 'approved', 'hidden'].includes(status)) {
       return sendError(res, 400, 'Status ulasan tidak valid.');
@@ -1932,7 +2084,7 @@ app.get('/api/v1/pesanan/:kode', async (req, res) => {
   }
 });
 
-app.post('/api/v1/pesanan', uploadDesain.single('file_desain'), async (req, res) => {
+app.post('/api/v1/pesanan', orderRateLimit, uploadDesain.single('file_desain'), async (req, res) => {
   const body = req.body || {};
   const uploadedFile = req.file || null;
   let keepUploaded = false;
@@ -2000,6 +2152,10 @@ app.post('/api/v1/pesanan', uploadDesain.single('file_desain'), async (req, res)
         .map((item) => String(item?.id ?? item?.id_layanan ?? '').trim())
         .filter(Boolean);
     }
+    if (requestedIds.length > 20) {
+      await client.query('ROLLBACK');
+      return fail(400, 'Maksimal 20 layanan servis dalam satu pesanan.');
+    }
 
     let layananList = [layanan];
     if (isServis && requestedIds.length > 0) {
@@ -2060,7 +2216,7 @@ app.post('/api/v1/pesanan', uploadDesain.single('file_desain'), async (req, res)
 
     if (isKonveksi && !fileDesain) {
       await client.query('ROLLBACK');
-      return fail(400, 'Unggah file desain terlebih dahulu (PNG, JPG, PDF, ZIP, AI, atau CDR).');
+      return fail(400, 'Unggah file desain terlebih dahulu (PNG, JPG, JPEG, WEBP, PDF, atau ZIP).');
     }
 
     if (isServis) {
@@ -2167,7 +2323,7 @@ app.post('/api/v1/pesanan', uploadDesain.single('file_desain'), async (req, res)
       String(body.catatan ?? body.keluhan ?? '')
         .replace(/\s+/g, ' ')
         .trim()
-        .slice(0, 300) || null;
+        .slice(0, 500) || null;
 
     const dateRes = await client.query(`
       SELECT to_char(NOW() AT TIME ZONE 'Asia/Makassar', 'YYMMDD') AS kode_tanggal,
@@ -2291,6 +2447,17 @@ app.patch('/api/v1/pesanan/:kode', authMiddleware, async (req, res) => {
       status = isKonveksi ? 'Menunggu Pembayaran DP' : 'Diproses';
     }
 
+    const allowedTargets = STATUS_TRANSITIONS[pesanan.jenis_layanan]?.[pesanan.status] || [];
+    const isEditingDiproses = status === pesanan.status && status === 'Diproses';
+    if (!isEditingDiproses && !allowedTargets.includes(status)) {
+      await client.query('ROLLBACK');
+      return sendError(
+        res,
+        400,
+        `Status tidak dapat diubah dari ${pesanan.status} ke ${status}.`,
+      );
+    }
+
     const isConfirmingFromWaiting =
       ['Menunggu', 'Menunggu Konfirmasi'].includes(pesanan.status) &&
       status !== 'Ditolak' &&
@@ -2311,7 +2478,9 @@ app.patch('/api/v1/pesanan/:kode', authMiddleware, async (req, res) => {
     let alasanTolakDp = pesanan.alasan_tolak_dp || null;
 
     if (confirmationTarget) {
-      const incomingJadwal = String(body.jadwal_konfirmasi ?? body.jadwal ?? '')
+      const incomingJadwal = String(
+        body.jadwal_konfirmasi ?? body.jam_kedatangan ?? body.jadwal ?? '',
+      )
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 200);
@@ -2480,6 +2649,7 @@ app.patch('/api/v1/pesanan/:kode', authMiddleware, async (req, res) => {
 
 app.post(
   '/api/v1/pesanan/:kode/pembayaran',
+  uploadRateLimit,
   uploadBukti.single('bukti_bayar'),
   async (req, res) => {
     const uploadedFile = req.file || null;
@@ -2682,20 +2852,138 @@ app.post(
 );
 
 
-app.post('/api/v1/chat', async (req, res) => {
+
+
+app.post('/api/v1/ai/chat', async (req, res) => {
   try {
-    const result = await buildChatReply(req.body?.message);
-    res.json(result);
-  } catch {
-    res.status(500).json({
-      error: 'FAQ chat sedang tidak dapat memuat data. Coba lagi atau hubungi Contact Person.',
+    const message = String(req.body?.message ?? '').trim();
+
+    // Validasi pesan customer
+    if (!message) {
+      return res.status(400).json({
+        error: 'Pesan tidak boleh kosong.',
+      });
+    }
+
+    if (message.length > 600) {
+      return res.status(400).json({
+        error: 'Pesan terlalu panjang. Maksimal 600 karakter.',
+      });
+    }
+
+    // Normalisasi teks
+    const normalize = (value) =>
+      String(value ?? '')
+        .toLocaleLowerCase('id-ID')
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const normalizedMessage = normalize(message);
+    const searchableMessage = ` ${normalizedMessage} `;
+
+    // Ambil layanan aktif dari tabel layanan
+    const serviceResult = await pool.query(`
+      SELECT
+        id_layanan,
+        kode_layanan,
+        nama_layanan,
+        jenis_layanan,
+        kategori_perangkat,
+        sub_kategori,
+        harga_rp,
+        harga_mulai
+      FROM layanan
+      WHERE aktif = TRUE
+      ORDER BY id_layanan ASC
+    `);
+
+    const services = serviceResult.rows;
+
+    // Ambil keyword aktif langsung dari database
+    const keywordResult = await pool.query(`
+      SELECT
+        kl.id_layanan,
+        kl.keyword
+      FROM keyword_layanan AS kl
+      INNER JOIN layanan AS l
+        ON l.id_layanan = kl.id_layanan
+      WHERE kl.aktif = TRUE
+        AND l.aktif = TRUE
+      ORDER BY kl.id_layanan ASC, kl.id_keyword ASC
+    `);
+
+    const matchedIds = new Set();
+
+    // Cocokkan keyword dari database dengan pesan customer
+    for (const row of keywordResult.rows) {
+      const keyword = normalize(row.keyword);
+
+      if (!keyword) continue;
+
+      if (searchableMessage.includes(` ${keyword} `)) {
+        matchedIds.add(String(row.id_layanan).trim());
+      }
+    }
+
+    // Pencocokan tambahan berdasarkan nama, kode,
+    // kategori, dan subkategori layanan
+    for (const service of services) {
+      const fields = [
+        service.nama_layanan,
+        service.kode_layanan,
+        service.kategori_perangkat,
+        service.sub_kategori,
+      ];
+
+      const matched = fields.some((field) => {
+        const value = normalize(field);
+        return value && searchableMessage.includes(` ${value} `);
+      });
+
+      if (matched) {
+        matchedIds.add(String(service.id_layanan).trim());
+      }
+    }
+
+    // Ambil layanan yang cocok
+    const recommendations = services.filter((service) =>
+      matchedIds.has(String(service.id_layanan).trim())
+    );
+
+    let reply;
+
+    if (recommendations.length > 0) {
+      const serviceNames = recommendations
+        .map((service) => service.nama_layanan)
+        .join(', ');
+
+      reply = `Berdasarkan kebutuhan yang kamu sampaikan, berikut rekomendasi layanan INFORSA STORE yang sesuai: ${serviceNames}. Silakan pilih layanan tersebut untuk melihat detail dan melanjutkan pemesanan.`;
+    } else {
+      reply =
+        'Maaf, saya belum menemukan layanan yang sesuai dengan kebutuhanmu. Bisa jelaskan lebih detail produk atau kendala perangkat yang kamu alami?';
+    }
+
+    return res.json({
+      success: true,
+      mode: 'dummy-ai',
+      message,
+      reply,
+      recommendations,
+    });
+  } catch (err) {
+    console.error('Dummy AI error:', err);
+
+    return res.status(500).json({
+      error: 'Maaf, asisten virtual sedang mengalami kendala.',
     });
   }
 });
 
+
 // ----------------------------------------------------------------- staff API
 
-app.post('/api/v1/auth/login', async (req, res) => {
+app.post('/api/v1/auth/login', loginRateLimit, async (req, res) => {
   const body = req.body || {};
   const username = String(body.username ?? '').trim();
   const password = String(body.password ?? '');
@@ -2969,6 +3257,11 @@ app.use('/api', (req, res) => {
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
 
+  // Handler untuk JSON yang rusak (SyntaxError)
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ message: 'Format data JSON tidak valid.' });
+  }
+
   if (err instanceof multer.MulterError) {
     const isFoto = ['foto', 'bukti_bayar', 'qris'].includes(err.field);
     if (err.code === 'LIMIT_FILE_SIZE') {
@@ -2983,7 +3276,10 @@ app.use((err, req, res, next) => {
     return res.status(400).json({ error: err.message });
   }
 
-  res.status(500).json({ error: err.message || 'Terjadi kesalahan pada server.' });
+  console.error('Unhandled error:', err);
+  return res.status(500).json({
+    message: 'Terjadi kesalahan pada server. Silakan coba beberapa saat lagi.',
+  });
 });
 
 if (require.main === module) {

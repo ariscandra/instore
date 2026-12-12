@@ -1,12 +1,27 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, RotateCw, Upload } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeftRight,
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  RotateCw,
+  Search,
+  Upload,
+} from 'lucide-react';
 import api, { clearAdminSession, getApiError, getAssetUrl } from '../../api';
-import { formatJam, formatRupiah, formatTanggalPendek, parseDetailUkuran } from '../../format';
+import {
+  formatBulanPanjang,
+  formatJam,
+  formatRupiah,
+  formatTanggalPendek,
+  parseDetailUkuran,
+} from '../../format';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
-import { Select } from '../../components/ui/select';
 import { Badge } from '../../components/ui/badge';
 import {
   Dialog,
@@ -18,30 +33,66 @@ import {
 } from '../../components/ui/dialog';
 import { cn } from '../../lib/utils';
 
-const COLUMNS = [
+const COLUMNS_SERVIS = [
+  { key: 'Menunggu Konfirmasi', title: 'Menunggu Konfirmasi' },
+  { key: 'Diproses', title: 'Diproses' },
+  { key: 'Selesai', title: 'Selesai' },
+];
+
+const COLUMNS_KONVEKSI = [
   { key: 'Menunggu Konfirmasi', title: 'Menunggu Konfirmasi' },
   { key: 'Menunggu Pembayaran DP', title: 'Menunggu Pembayaran DP' },
   { key: 'Diproses', title: 'Diproses' },
   { key: 'Selesai', title: 'Selesai' },
-  { key: 'Ditolak', title: 'Ditolak' },
 ];
 
-const MONTH_OPTIONS = [
-  'Semua Bulan',
-  'Januari 2027',
-  'Desember 2026',
-  'November 2026',
-  'Oktober 2026',
-  'September 2026',
-  'Agustus 2026',
-  'Juli 2026',
-  'Juni 2026',
-  'Mei 2026',
-  'April 2026',
-  'Maret 2026',
-  'Februari 2026',
-  'Januari 2026',
+function getOrderYearMonth(order) {
+  const raw =
+    order?.created_at || order?.tanggal_pesanan || order?.tanggal || order?.updated_at;
+  if (!raw) return '';
+  const str = String(raw);
+  if (/^\d{4}-\d{2}/.test(str)) return str.slice(0, 7);
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatMonthLabel(value) {
+  return formatBulanPanjang(value);
+}
+
+const MONTH_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agt',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
 ];
+
+function toYearMonth(year, month) {
+  return `${year}-${String(month).padStart(2, '0')}`;
+}
+
+function parseYearMonth(value) {
+  const match = String(value ?? '').match(/^(\d{4})-(\d{2})$/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (month < 1 || month > 12) return null;
+  return { year, month };
+}
+
+function currentYearMonth() {
+  const now = new Date();
+  return toYearMonth(now.getFullYear(), now.getMonth() + 1);
+}
 
 const FIELD_FILTERS = [
   { value: 'all', label: 'Semua' },
@@ -58,9 +109,9 @@ const SESI_LABEL = {
 };
 
 function nextStatus(order) {
-  const status = order.status;
+  const status = order?.status;
   if (status === 'Menunggu Konfirmasi') {
-    return order.jenis_layanan === 'Konveksi' ? 'Menunggu Pembayaran DP' : 'Diproses';
+    return order?.jenis_layanan === 'Konveksi' ? 'Menunggu Pembayaran DP' : 'Diproses';
   }
   if (status === 'Menunggu Pembayaran DP') return 'Diproses';
   if (status === 'Diproses') return 'Selesai';
@@ -70,7 +121,7 @@ function nextStatus(order) {
 }
 
 function dpBadge(order) {
-  if (order.status !== 'Menunggu Pembayaran DP') return null;
+  if (!order || order.status !== 'Menunggu Pembayaran DP') return null;
   if (order.bukti_dp_url && !order.dp_terverifikasi) {
     return { label: 'Bukti DP Masuk (Perlu Cek)', variant: 'outline' };
   }
@@ -79,7 +130,7 @@ function dpBadge(order) {
 }
 
 function rencanaLine(order) {
-  if (order.jenis_layanan !== 'Servis') return null;
+  if (!order || order.jenis_layanan !== 'Servis') return null;
   if (order.tanggal_rencana) {
     return `${formatTanggalPendek(order.tanggal_rencana)}${
       SESI_LABEL[order.sesi_kedatangan] ? ` · ${SESI_LABEL[order.sesi_kedatangan]}` : ''
@@ -93,7 +144,7 @@ function rencanaLine(order) {
 
 function BoardCard({ order, busy, showMoney, onOpen }) {
   const badge = dpBadge(order);
-  const total = order.harga_final_rp ?? order.total_harga_rp;
+  const total = order?.harga_final_rp ?? order?.total_harga_rp;
 
   return (
     <article
@@ -109,19 +160,19 @@ function BoardCard({ order, busy, showMoney, onOpen }) {
         }
       }}
       onDragStart={(event) => {
-        event.dataTransfer.setData('text/plain', order.kode_pesanan);
+        event.dataTransfer.setData('text/plain', order?.kode_pesanan || '');
         event.dataTransfer.effectAllowed = 'move';
       }}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-xs font-medium tabular-nums">{order.kode_pesanan}</p>
-        <Badge variant="outline">{order.status}</Badge>
+        <p className="font-mono text-xs font-medium tabular-nums">{order?.kode_pesanan}</p>
+        <Badge variant="outline">{order?.status}</Badge>
       </div>
       <p className="mt-1.5 line-clamp-1 text-[0.9375rem] font-medium leading-snug">
-        {order.nama_customer}
+        {order?.nama_customer}
       </p>
       <p className="mt-0.5 line-clamp-1 text-xs leading-snug text-muted">
-        {order.jenis_layanan} · {order.jumlah} unit
+        {order?.jenis_layanan} · {order?.jumlah} unit
         {showMoney && total !== undefined && total !== null ? ` · ${formatRupiah(total)}` : ''}
         {busy ? ' · menyimpan…' : ''}
       </p>
@@ -150,7 +201,12 @@ export default function BoardView({ scope, title, showMoney = false, role = null
   const [searchQuery, setSearchQuery] = useState('');
   const [fieldFilter, setFieldFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('Semua');
-  const [monthFilter, setMonthFilter] = useState('Semua Bulan');
+  const [selectedMonth, setSelectedMonth] = useState('all');
+  const [isMonthOpen, setIsMonthOpen] = useState(false);
+  const [calendarYear, setCalendarYear] = useState(() => new Date().getFullYear());
+  const monthDropdownRef = useRef(null);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const statusDropdownRef = useRef(null);
   const [actionKey, setActionKey] = useState('');
   const [notice, setNotice] = useState(null);
   const [dragCol, setDragCol] = useState('');
@@ -230,32 +286,84 @@ export default function BoardView({ scope, title, showMoney = false, role = null
     };
   }, [scope, navigate]);
 
+  const activeColumns = useMemo(() => {
+    const servisOnly = scope === 'servis' || role === 'teknisi' || fieldFilter === 'servis';
+    return servisOnly ? COLUMNS_SERVIS : COLUMNS_KONVEKSI;
+  }, [scope, role, fieldFilter]);
+
+  const monthsWithData = useMemo(() => {
+    const set = new Set();
+    for (const order of orders) {
+      const key = getOrderYearMonth(order);
+      if (key) set.add(key);
+    }
+    return set;
+  }, [orders]);
+
+  const nowYearMonth = currentYearMonth();
+  const monthTriggerLabel =
+    selectedMonth === 'all' ? 'Semua Bulan' : formatMonthLabel(selectedMonth);
+  const statusTriggerLabel = statusFilter === 'Semua' ? 'Semua Status' : statusFilter;
+
+  useEffect(() => {
+    if (!isMonthOpen && !statusOpen) return undefined;
+    const handleMouseDown = (event) => {
+      if (isMonthOpen && !monthDropdownRef.current?.contains(event.target)) {
+        setIsMonthOpen(false);
+      }
+      if (statusOpen && !statusDropdownRef.current?.contains(event.target)) {
+        setStatusOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    return () => document.removeEventListener('mousedown', handleMouseDown);
+  }, [isMonthOpen, statusOpen]);
+
+  function shiftMonth(delta) {
+    const base = selectedMonth === 'all' ? nowYearMonth : selectedMonth;
+    const parsed = parseYearMonth(base);
+    if (!parsed) return;
+    const step = selectedMonth === 'all' && delta < 0 ? 0 : delta;
+    const next = new Date(parsed.year, parsed.month - 1 + step, 1);
+    setSelectedMonth(toYearMonth(next.getFullYear(), next.getMonth() + 1));
+    setCalendarYear(next.getFullYear());
+  }
+
+  function toggleMonthPopover() {
+    const next = !isMonthOpen;
+    setIsMonthOpen(next);
+    if (next) {
+      const parsed = parseYearMonth(selectedMonth);
+      setCalendarYear(parsed ? parsed.year : new Date().getFullYear());
+    }
+  }
+
   const visibleOrders = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return orders.filter((order) => {
+      if (!order) return false;
       if (statusFilter !== 'Semua' && order.status !== statusFilter) return false;
       if (fieldFilter !== 'all') {
         const laneKey = order.jenis_layanan === 'Servis' ? 'servis' : 'konveksi';
         if (laneKey !== fieldFilter) return false;
       }
-      if (monthFilter !== 'Semua Bulan') {
-        const orderBulan = formatBulanPanjang(order.created_at);
-        if (orderBulan !== monthFilter) return false;
+      if (selectedMonth !== 'all') {
+        if (getOrderYearMonth(order) !== selectedMonth) return false;
       }
       if (query) {
+        const daftarLayanan = Array.isArray(order.daftar_layanan) ? order.daftar_layanan : [];
         const matches =
-          order.kode_pesanan.toLowerCase().includes(query) ||
-          order.nama_customer.toLowerCase().includes(query) ||
-          order.nama_layanan.toLowerCase().includes(query) ||
-          (Array.isArray(order.daftar_layanan) &&
-            order.daftar_layanan.some((item) =>
-              String(item?.nama || '').toLowerCase().includes(query),
-            ));
+          String(order.kode_pesanan || '').toLowerCase().includes(query) ||
+          String(order.nama_customer || '').toLowerCase().includes(query) ||
+          String(order.nama_layanan || '').toLowerCase().includes(query) ||
+          daftarLayanan.some((item) =>
+            String(item?.nama || '').toLowerCase().includes(query),
+          );
         if (!matches) return false;
       }
       return true;
     });
-  }, [orders, statusFilter, fieldFilter, monthFilter, searchQuery]);
+  }, [orders, statusFilter, fieldFilter, selectedMonth, searchQuery]);
 
   async function moveOrder(order, status, extra = {}) {
     const key = `${order.kode_pesanan}:${status}`;
@@ -600,16 +708,18 @@ export default function BoardView({ scope, title, showMoney = false, role = null
 
   const columns = useMemo(() => {
     const map = new Map();
-    for (const column of COLUMNS) map.set(column.key, []);
+    for (const column of activeColumns) map.set(column.key, []);
     for (const order of visibleOrders) {
+      if (!order) continue;
       const column = map.get(order.status) || map.get('Menunggu Konfirmasi');
+      if (!column) continue;
       column.push(order);
     }
     for (const column of map.values()) {
-      column.sort((a, b) => String(a.kode_pesanan).localeCompare(String(b.kode_pesanan)));
+      column.sort((a, b) => String(a?.kode_pesanan || '').localeCompare(String(b?.kode_pesanan || '')));
     }
     return [...map.entries()];
-  }, [visibleOrders]);
+  }, [visibleOrders, activeColumns]);
 
   const detailRincian = detailTarget ? parseDetailUkuran(detailTarget.detail_ukuran) : [];
   const detailDesign = detailTarget ? getAssetUrl(detailTarget.file_desain) : '';
@@ -626,61 +736,38 @@ export default function BoardView({ scope, title, showMoney = false, role = null
         </p>
       </header>
 
-      <div className="mb-6 grid gap-3 md:grid-cols-[minmax(0,18rem)_minmax(0,12rem)_auto] md:items-end">
-        <div>
-          <Label htmlFor="board-search">Cari Pesanan</Label>
-          <Input
+      <div className="mb-6 flex flex-wrap items-center gap-2.5 rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] p-2.5">
+        <div className="relative min-w-[220px] flex-1">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
+            aria-hidden="true"
+          />
+          <input
             id="board-search"
             type="search"
-            placeholder="Kode tiket atau nama customer"
+            placeholder="Cari kode tiket atau nama pelanggan..."
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
+            aria-label="Cari kode tiket atau nama pelanggan"
+            className="h-10 w-full rounded-xl border border-[var(--hairline)] bg-[var(--backing)] pl-9 pr-3 text-sm text-[var(--ink)] transition-colors placeholder:text-[var(--text-muted)] hover:border-[var(--ink)]/30 focus:border-[var(--ink)]/40 focus:outline-none"
           />
         </div>
 
-        <div>
-          <Label htmlFor="board-month-filter">Bulan</Label>
-          <Select
-            id="board-month-filter"
-            value={monthFilter}
-            onChange={(event) => setMonthFilter(event.target.value)}
-          >
-            <option value="Semua Bulan">Semua Bulan</option>
-            {MONTH_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </Select>
-        </div>
-
-        <div>
-          <Label htmlFor="board-status-filter">Filter Status</Label>
-          <Select
-            id="board-status-filter"
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-          >
-            <option value="Semua">Semua status</option>
-            {COLUMNS.map((column) => (
-              <option key={column.key} value={column.key}>
-                {column.key}
-              </option>
-            ))}
-          </Select>
-        </div>
-
         {scope === 'all' ? (
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter bidang layanan">
+          <div
+            className="flex h-10 items-center gap-1 rounded-xl border border-[var(--hairline)] bg-[var(--backing)] p-1"
+            role="group"
+            aria-label="Filter bidang layanan"
+          >
             {FIELD_FILTERS.map((item) => (
               <button
                 key={item.value}
                 type="button"
                 className={cn(
-                  'inline-flex min-h-11 items-center rounded-xl border px-3 py-2 text-sm font-medium transition-[border-color,color,background-color,transform] active:scale-[0.97]',
+                  'h-8 rounded-lg px-3 text-sm font-medium transition-colors',
                   fieldFilter === item.value
-                    ? 'border-ink/40 bg-surface text-ink shadow-[inset_0_0_0_1px_rgba(127,127,127,0.18)]'
-                    : 'border-hairline bg-transparent text-muted hover:border-ink/30 hover:text-ink',
+                    ? 'bg-[var(--surface)] font-semibold text-[var(--ink)] shadow-sm'
+                    : 'text-[var(--text-muted)] hover:text-[var(--ink)]',
                 )}
                 aria-pressed={fieldFilter === item.value}
                 onClick={() => setFieldFilter(item.value)}
@@ -690,6 +777,181 @@ export default function BoardView({ scope, title, showMoney = false, role = null
             ))}
           </div>
         ) : null}
+
+        <div className="relative" ref={monthDropdownRef}>
+          <div className="flex h-10 items-center rounded-xl border border-[var(--hairline)] bg-[var(--backing)]">
+            <button
+              type="button"
+              aria-label="Bulan sebelumnya"
+              onClick={() => shiftMonth(-1)}
+              className="grid h-10 w-8 place-items-center rounded-l-xl text-[var(--text-muted)] transition-colors hover:text-[var(--ink)]"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              id="board-month-filter"
+              aria-haspopup="dialog"
+              aria-expanded={isMonthOpen}
+              onClick={toggleMonthPopover}
+              className={cn(
+                'flex h-10 items-center gap-2 border-x border-[var(--hairline)] px-3 text-sm font-medium text-[var(--ink)] transition-colors hover:bg-[var(--surface)]',
+                isMonthOpen && 'bg-[var(--surface)]',
+              )}
+            >
+              <Calendar className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+              <span className="whitespace-nowrap">{monthTriggerLabel}</span>
+              <ChevronDown
+                className={cn(
+                  'h-3.5 w-3.5 text-[var(--text-muted)] transition-transform',
+                  isMonthOpen && 'rotate-180',
+                )}
+                aria-hidden="true"
+              />
+            </button>
+            <button
+              type="button"
+              aria-label="Bulan berikutnya"
+              onClick={() => shiftMonth(1)}
+              className="grid h-10 w-8 place-items-center rounded-r-xl text-[var(--text-muted)] transition-colors hover:text-[var(--ink)]"
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {isMonthOpen ? (
+            <div
+              role="dialog"
+              aria-label="Pilih bulan"
+              className="absolute right-0 top-full z-50 mt-2 w-[272px] rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] p-3 shadow-xl"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  aria-label="Tahun sebelumnya"
+                  onClick={() => setCalendarYear((year) => year - 1)}
+                  className="grid h-8 w-8 place-items-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--backing)] hover:text-[var(--ink)]"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <span className="font-mono text-sm font-semibold tabular-nums text-[var(--ink)]">
+                  {calendarYear}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Tahun berikutnya"
+                  onClick={() => setCalendarYear((year) => year + 1)}
+                  className="grid h-8 w-8 place-items-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--backing)] hover:text-[var(--ink)]"
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="my-2.5 grid grid-cols-3 gap-1.5">
+                {MONTH_SHORT.map((label, index) => {
+                  const value = toYearMonth(calendarYear, index + 1);
+                  const active = selectedMonth === value;
+                  const hasData = monthsWithData.has(value);
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setSelectedMonth(value);
+                        setIsMonthOpen(false);
+                      }}
+                      className={cn(
+                        'relative flex h-9 items-center justify-center rounded-lg text-sm transition-colors',
+                        active
+                          ? 'bg-[var(--ink)] font-semibold text-[var(--canvas)]'
+                          : 'bg-[var(--backing)]/60 text-[var(--ink)] hover:bg-[var(--backing)]',
+                      )}
+                    >
+                      {label}
+                      {hasData ? (
+                        <span
+                          className="absolute bottom-1 h-1 w-1 rounded-full bg-[#F97316]"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedMonth('all');
+                  setIsMonthOpen(false);
+                }}
+                className={cn(
+                  'w-full rounded-xl border border-[var(--hairline)] py-2 text-xs font-medium transition-colors',
+                  selectedMonth === 'all'
+                    ? 'bg-[var(--backing)] text-[var(--ink)]'
+                    : 'text-[var(--text-muted)] hover:bg-[var(--backing)] hover:text-[var(--ink)]',
+                )}
+              >
+                Tampilkan Semua Bulan
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="relative" ref={statusDropdownRef}>
+          <button
+            type="button"
+            id="board-status-filter"
+            aria-haspopup="listbox"
+            aria-expanded={statusOpen}
+            onClick={() => setStatusOpen((open) => !open)}
+            className="flex h-10 w-[185px] items-center justify-between gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--backing)] px-3 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--ink)]/30"
+          >
+            <span className="truncate">{statusTriggerLabel}</span>
+            <ChevronDown
+              className={cn(
+                'h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform',
+                statusOpen && 'rotate-180',
+              )}
+              aria-hidden="true"
+            />
+          </button>
+
+          {statusOpen ? (
+            <div
+              role="listbox"
+              className="absolute right-0 top-full z-50 mt-2 min-w-[235px] rounded-2xl border border-[var(--hairline)] bg-[var(--surface)] p-1.5 shadow-xl"
+            >
+              {[{ key: 'Semua', label: 'Semua Status' }, ...activeColumns.map((column) => ({
+                key: column.key,
+                label: column.title,
+              }))].map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  role="option"
+                  aria-selected={statusFilter === option.key}
+                  onClick={() => {
+                    setStatusFilter(option.key);
+                    setStatusOpen(false);
+                  }}
+                  className={cn(
+                    'flex w-full items-center justify-between gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm transition-colors',
+                    statusFilter === option.key
+                      ? 'bg-[var(--backing)] font-semibold text-[var(--ink)]'
+                      : 'text-[var(--ink)] hover:bg-[var(--backing)]/70',
+                  )}
+                >
+                  <span>{option.label}</span>
+                  {statusFilter === option.key ? (
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {loadError ? (
@@ -715,8 +977,13 @@ export default function BoardView({ scope, title, showMoney = false, role = null
       ) : null}
 
       {loading ? (
-        <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-5">
-          {COLUMNS.map((column) => (
+        <div
+          className={cn(
+            'grid items-start gap-4 md:grid-cols-2',
+            activeColumns.length === 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-4',
+          )}
+        >
+          {activeColumns.map((column) => (
             <div key={column.key} className="rounded-2xl border border-hairline bg-canvas p-3">
               <div className="flex min-h-10 items-center justify-between gap-2 border-b border-hairline pb-2">
                 <p className="text-[0.9375rem] font-medium">{column.title}</p>
@@ -729,7 +996,12 @@ export default function BoardView({ scope, title, showMoney = false, role = null
           ))}
         </div>
       ) : (
-        <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <div
+          className={cn(
+            'grid items-start gap-4 md:grid-cols-2',
+            activeColumns.length === 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-4',
+          )}
+        >
           {columns.map(([status, columnOrders]) => (
             <section
               key={status}
@@ -768,9 +1040,9 @@ export default function BoardView({ scope, title, showMoney = false, role = null
                 ) : null}
                 {columnOrders.map((order) => (
                   <BoardCard
-                    key={order.kode_pesanan}
+                    key={order?.kode_pesanan}
                     order={order}
-                    busy={actionKey.startsWith(`${order.kode_pesanan}:`)}
+                    busy={actionKey.startsWith(`${order?.kode_pesanan || ''}:`)}
                     showMoney={showMoney}
                     onOpen={setDetailTarget}
                   />
@@ -1184,7 +1456,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
               >
                 Batal
               </Button>
-              <Button type="submit" variant="destructive" disabled={!dpRejectReason.trim()}>
+              <Button type="submit" variant="destructive" disabled={Boolean(actionKey) || !dpRejectReason.trim()}>
                 Tolak Bukti DP
               </Button>
             </DialogFooter>
@@ -1233,7 +1505,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
               >
                 Batal
               </Button>
-              <Button type="submit" variant="destructive">
+              <Button type="submit" variant="destructive" disabled={Boolean(actionKey)}>
                 Tolak Pesanan
               </Button>
             </DialogFooter>
