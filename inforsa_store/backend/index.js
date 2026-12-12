@@ -8,8 +8,9 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const dns = require('dns').promises;
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const pool = require('./db');
-require('dotenv').config();
+const { generateChatReply } = require('./services/aiService');
 
 let nodemailer = null;
 try {
@@ -211,6 +212,11 @@ const uploadRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: 'Terlalu banyak unggahan bukti pembayaran. Coba lagi dalam 15 menit.',
+});
+const chatRateLimit = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  max: 20,
+  message: 'Terlalu banyak pesan chat. Coba lagi dalam 5 menit.',
 });
 
 let schemaPromise = null;
@@ -1080,335 +1086,6 @@ function normalizeTanggalSelesai(value) {
   }
 
   return null;
-}
-
-const chatRupiahFormatter = new Intl.NumberFormat('id-ID', {
-  style: 'currency',
-  currency: 'IDR',
-  maximumFractionDigits: 0,
-});
-
-const chatDateFormatter = new Intl.DateTimeFormat('id-ID', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'Asia/Makassar',
-});
-
-const CHAT_STOPWORDS = new Set([
-  'harga',
-  'biaya',
-  'tarif',
-  'berapa',
-  'pricelist',
-  'price',
-  'layanan',
-  'jasa',
-  'katalog',
-  'servis',
-  'service',
-  'konveksi',
-  'pdh',
-  'lanyard',
-  'untuk',
-  'yang',
-  'dari',
-  'pada',
-  'dengan',
-  'atau',
-  'dan',
-  'apa',
-  'saja',
-  'adalah',
-  'tolong',
-  'minta',
-  'info',
-  'daftar',
-  'per',
-  'unit',
-  'custom',
-  'bisa',
-  'bagaimana',
-  'gimana',
-]);
-
-function formatChatRupiah(value) {
-  const digits = String(Math.round(Number(value) || 0));
-  return `Rp${digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
-}
-
-function formatChatDate(value) {
-  const date = new Date(`${String(value).slice(0, 10)}T00:00:00+08:00`);
-  return Number.isNaN(date.getTime()) ? String(value) : chatDateFormatter.format(date);
-}
-
-function chatPriceList(services) {
-  return services
-    .map((service) => {
-      const nominal = Number(service.harga_rp) || 0;
-      let price;
-      if (nominal === 0) price = 'Gratis';
-      else price = `${service.harga_mulai ? 'Mulai dari ' : ''}${formatChatRupiah(nominal)}`;
-      return `â€¢ ${service.nama_layanan}: ${price}`;
-    })
-    .join('\n');
-}
-
-function serviceMatchesCategory(service, category) {
-  if (category === 'Servis') return service.jenis_layanan === 'Servis';
-  if (category === 'Konveksi') return service.jenis_layanan === 'Konveksi';
-  if (category === 'PDH') return service.id_layanan === 'L14';
-  if (category === 'Lanyard') return service.id_layanan === 'L13';
-  return false;
-}
-
-function serviceCategoriesFromText(text) {
-  const categories = [];
-  if (text.includes('pdh')) categories.push('PDH');
-  if (text.includes('lanyard')) categories.push('Lanyard');
-  if (/\b(servis|service|laptop|handphone|hp)\b/.test(text)) categories.push('Servis');
-  if (text.includes('konveksi')) categories.push('Konveksi');
-  return [...new Set(categories)];
-}
-
-async function buildChatReply(rawMessage) {
-  const message = String(rawMessage ?? '').replace(/\s+/g, ' ').trim();
-  const base = { wa_url: WA_URL, wa_display: WA_DISPLAY };
-
-  if (!message) {
-    return {
-      ...base,
-      intent: 'empty',
-      reply:
-        'Tulis pertanyaan tentang layanan, harga, alur pesan, jadwal, ukuran PDH, file desain, atau cek status.',
-    };
-  }
-
-  if (message.length > 600) {
-    return {
-      ...base,
-      intent: 'too-long',
-      reply:
-        'Pertanyaan terlalu panjang. Ringkas menjadi satu pertanyaan, atau hubungi Contact Person via WhatsApp.',
-    };
-  }
-
-  const text = message.toLocaleLowerCase('id-ID');
-  const isGreeting =
-    /^(halo|hai|hi|hello|hey|assalamu'?alaikum|selamat (pagi|siang|sore|malam))[\s!.,?]*$/i.test(
-      message,
-    );
-
-  if (isGreeting) {
-    return {
-      ...base,
-      intent: 'greeting',
-      reply:
-        'Halo, selamat datang di counter INFORSA STORE. Saya bisa membantu soal layanan, harga, alur pesan, jadwal kedatangan, ukuran PDH, file desain, dan cek status.',
-    };
-  }
-
-  let activeServices = null;
-  async function loadActiveServices() {
-    if (activeServices) return activeServices;
-    const result = await pool.query(`
-      SELECT id_layanan, kode_layanan, nama_layanan, jenis_layanan,
-             harga_rp, butuh_jadwal, butuh_ukuran, harga_mulai
-      FROM layanan
-      WHERE aktif = TRUE
-      ORDER BY CASE jenis_layanan WHEN 'Servis' THEN 1 ELSE 2 END, id_layanan ASC
-    `);
-    activeServices = result.rows;
-    return activeServices;
-  }
-
-  const wantsContact = /\b(kontak|contact|whatsapp|wa|admin|cp|hubungi)\b/.test(text);
-  if (wantsContact) {
-    return {
-      ...base,
-      intent: 'contact',
-      reply: `Contact Person INFORSA STORE: WhatsApp ${WA_DISPLAY}.\nBuka ${WA_URL} untuk melanjutkan percakapan.`,
-    };
-  }
-
-  const wantsLocation = /\b(lokasi|alamat|dimana|di mana|jam buka|buka|tutup)\b/.test(text);
-  if (wantsLocation) {
-    return {
-      ...base,
-      intent: 'location',
-      reply:
-        'Counter INFORSA STORE berada di lingkungan Fakultas Teknik Universitas Mulawarman. Saat mengirim pesanan Servis, pilih tanggal rencana dan sesi kedatangan; admin akan mengonfirmasi jam pastinya. Untuk jam operasional dan kunjungan, konfirmasi lewat Contact Person.',
-    };
-  }
-
-  const wantsDuration = /\b(berapa lama|durasi|lama pengerjaan|estimasi|kapan selesai)\b/.test(text);
-  if (wantsDuration) {
-    return {
-      ...base,
-      intent: 'duration',
-      reply:
-        'Durasi pengerjaan bergantung pada jenis kerusakan dan antrean teknisi. Setelah pesanan dikonfirmasi, admin akan memberi perkiraan waktu. Untuk kasus mendesak, hubungi Contact Person via WhatsApp.',
-    };
-  }
-
-  const wantsUnsupported = /\b(motor|mobil|kulkas|mesin cuci|printer|tinta|pulsa|makanan|minuman|sepatu|tas|sepeda|ac)\b/.test(
-    text,
-  );
-  if (wantsUnsupported) {
-    return {
-      ...base,
-      intent: 'fallback',
-      reply: `Pertanyaan ini di luar cakupan FAQ counter. Counter hanya melayani Servis handphone/laptop dan Konveksi PDH/Lanyard. Untuk hal lain, hubungi Contact Person via WhatsApp: ${WA_URL}`,
-    };
-  }
-
-  const wantsSchedule = /\b(jadwal|slot|kosong|booking|appointment|kapan|tanggal|jam)\b/.test(text);
-  if (wantsSchedule) {
-    return {
-      ...base,
-      intent: 'schedule',
-      reply:
-        'Saat mengirim pesanan Servis, pilih Tanggal Rencana Datang dan sesi kedatangan: Pagi 09.00–12.00 WITA, Siang 13.00–15.30 WITA, atau Sore 15.30–17.30 WITA. Admin/teknisi akan mengonfirmasi jam pasti kedatangan lewat tiket pesanan.',
-    };
-  }
-
-  const wantsSize = /\b(ukuran|size|sml|xl|xxl)\b/.test(text);
-  if (wantsSize) {
-    return {
-      ...base,
-      intent: 'size',
-      reply:
-        'PDH memakai rincian ukuran S, M, L, XL, XXL, XXXL, dan XXXXL. Harga normal untuk S–XL; XXL ke atas +Rp10.000/pcs. Isi jumlah pada ukuran yang dipesan; total unit dan total harga dihitung otomatis.',
-    };
-  }
-
-  const wantsDesign = /\b(desain|design|file|upload|unggah|cdr|ai|psd|gambar|logo)\b/.test(text);
-  if (wantsDesign) {
-    return {
-      ...base,
-      intent: 'design',
-      reply:
-        'Pesanan Konveksi wajib menyertakan file desain. Format yang diterima: PNG, JPG, JPEG, PDF, ZIP, AI, dan CDR. Ukuran maksimal 15 MB. File akan tersimpan dan bisa diunduh staf dari dasbor.',
-    };
-  }
-
-  const wantsStatus = /\b(cek status|status pesanan|status order|sudah jadi|sudah selesai|proses|tahap)\b/.test(
-    text,
-  );
-  if (wantsStatus) {
-    return {
-      ...base,
-      intent: 'status',
-      reply:
-        'Cek status pesanan di halaman /cek-status dengan kode pesanan berformat INF-YYMMDD-XXX. Status yang dipakai: Menunggu, Dikonfirmasi, Selesai, dan Ditolak.',
-    };
-  }
-
-  const wantsPayment = /\b(bayar|pembayaran|dp|transfer|pelunasan)\b/.test(text);
-  if (wantsPayment) {
-    return {
-      ...base,
-      intent: 'payment',
-      reply:
-        'Total harga dihitung otomatis dari katalog. Prototipe ini belum memproses pembayaran online; konfirmasi pembayaran atau DP dengan admin melalui WhatsApp.',
-    };
-  }
-
-  const wantsFlow = /\b(cara|alur|langkah|prosedur|bagaimana|gimana)\b/.test(text);
-  if (wantsFlow) {
-    return {
-      ...base,
-      intent: 'flow',
-      reply:
-        'Alur pemesanan:\n1. Buka /servis atau /konveksi.\n2. Pilih item layanan yang dibutuhkan.\n3. Isi data customer; untuk Servis pilih tanggal rencana dan sesi kedatangan, untuk Konveksi isi bahan/jumlah/ukuran dan unggah file desain.\n4. Kirim pesanan dan simpan kode tiket yang terbit.\n5. Cek status di /cek-status.',
-    };
-  }
-
-  const wantsPrice = /\b(harga|biaya|tarif|berapa|pricelist|price)\b/.test(text);
-  if (wantsPrice) {
-    const services = await loadActiveServices();
-    const tokens = text
-      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-      .split(/\s+/)
-      .filter((token) => token.length >= 3 && !CHAT_STOPWORDS.has(token));
-    const matches = services.filter((service) => {
-      const name = service.nama_layanan.toLocaleLowerCase('id-ID');
-      const code = service.kode_layanan.toLocaleLowerCase('id-ID');
-      return tokens.some((token) => name.includes(token) || code.includes(token));
-    });
-
-    const categories = serviceCategoriesFromText(text);
-    const byCategory = categories.length
-      ? services.filter((service) =>
-          categories.some((category) => serviceMatchesCategory(service, category)),
-        )
-      : [];
-    const selected = matches.length > 0 ? matches : byCategory;
-    const shown = selected.length > 0 ? selected : services;
-
-    if (shown.length === 1) {
-      const service = shown[0];
-      return {
-        ...base,
-        intent: 'price',
-        reply: `${service.nama_layanan}: ${formatChatRupiah(
-          service.harga_rp,
-        )}/unit. Total akhir dihitung ulang di server setelah jumlah atau rincian ukuran diisi.`,
-      };
-    }
-
-    if (selected.length > 0) {
-      const limited = selected.slice(0, 8);
-      const rest = selected.length - limited.length;
-      return {
-        ...base,
-        intent: 'price',
-        reply: `Harga layanan yang cocok:\n${chatPriceList(limited)}${
-          rest > 0 ? `\nâ€¢ +${rest} layanan lain` : ''
-        }\n\nBuka /servis atau /konveksi untuk memilih item dan melihat total otomatis.`,
-      };
-    }
-
-    const servis = services.filter((service) => service.jenis_layanan === 'Servis');
-    const konveksi = services.filter((service) => service.jenis_layanan === 'Konveksi');
-    return {
-      ...base,
-      intent: 'price',
-      reply: `Daftar harga aktif (per unit):\n\nServis:\n${chatPriceList(
-        servis,
-      )}\n\nKonveksi:\n${chatPriceList(
-        konveksi,
-      )}\n\nSebutkan nama layanan untuk harga yang lebih spesifik.`,
-    };
-  }
-
-  const wantsService = /\b(layanan|jasa|katalog|servis|service|konveksi|pdh|lanyard|kaos|hoodie|kemeja|jaket|laptop|handphone|hp|windows|linux|office|multimedia|tuneup|maintenance|semut|bluescreen|bsod|wifi|ssd|ram|rakit|keyboard|layar|baterai|engsel|mainboard|printer|backup|encrypted|konsul|install|repair|cleaning)\b/i.test(
-    text,
-  );
-  if (wantsService) {
-    const services = await loadActiveServices();
-    const categories = serviceCategoriesFromText(text);
-    const selected = categories.length
-      ? services.filter((service) =>
-          categories.some((category) => serviceMatchesCategory(service, category)),
-        )
-      : services;
-    const label = categories.length > 0 ? categories.join(' / ') : 'Servis dan Konveksi';
-    return {
-      ...base,
-      intent: 'services',
-      reply: `Katalog aktif ${label}:\n${chatPriceList(
-        selected,
-      )}\n\nBuka /servis atau /konveksi untuk memilih layanan dan mengirim pesanan.`,
-    };
-  }
-
-  return {
-    ...base,
-    intent: 'fallback',
-    reply: `Pertanyaan ini di luar cakupan FAQ counter. Saya bisa membantu soal layanan, harga, alur pesan, jadwal, ukuran PDH, file desain, atau cek status. Untuk hal lain, hubungi Contact Person via WhatsApp: ${WA_URL}`,
-  };
 }
 
 function parseId(raw) {
@@ -2789,13 +2466,46 @@ app.post(
 );
 
 
-app.post('/api/v1/chat', async (req, res) => {
+function sanitizeChatHistory(rawHistory) {
+  if (!Array.isArray(rawHistory)) return [];
+
+  return rawHistory
+    .map((item) => {
+      if (!item || typeof item !== 'object') return null;
+      const text = String(item.text ?? item.message ?? item.content ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 1000);
+      if (!text) return null;
+      const rawRole = String(item.role ?? '').toLowerCase();
+      const role = ['assistant', 'model', 'bot'].includes(rawRole) ? 'assistant' : 'user';
+      return { role, text };
+    })
+    .filter(Boolean)
+    .slice(-6);
+}
+
+app.post('/api/v1/chat', chatRateLimit, async (req, res) => {
+  const rawMessage = req.body?.message;
+  if (typeof rawMessage !== 'string' || !rawMessage.trim()) {
+    return sendError(res, 400, 'Pesan wajib diisi.');
+  }
+
+  const message = rawMessage.replace(/\s+/g, ' ').trim();
+  if (message.length > 500) {
+    return sendError(res, 400, 'Pesan maksimal 500 karakter.');
+  }
+
+  const history = sanitizeChatHistory(req.body?.history);
+
   try {
-    const result = await buildChatReply(req.body?.message);
-    res.json(result);
+    const result = await generateChatReply(pool, { message, history });
+    res.json({ reply: result.reply, provider: result.provider });
   } catch {
-    res.status(500).json({
-      error: 'FAQ chat sedang tidak dapat memuat data. Coba lagi atau hubungi Contact Person.',
+    res.json({
+      reply:
+        'Asisten sedang tidak dapat memproses pesan. Silakan coba lagi atau hubungi Contact Person.',
+      provider: 'fallback',
     });
   }
 });

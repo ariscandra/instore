@@ -73,13 +73,18 @@ export default function HelpCenterPanel({ className }) {
     const text = String(rawMessage ?? '').replace(/\s+/g, ' ').trim();
     if (!text || sending) return;
 
+    const history = messages
+      .filter((message) => message.id !== 'welcome' && !message.error)
+      .slice(-6)
+      .map(({ role, text: messageText }) => ({ role, text: messageText }));
+
     setInput('');
     setActiveFaq(null);
     setMessages((current) => [...current, { id: nextMessageId(idRef), role: 'user', text }]);
     setSending(true);
 
     try {
-      const response = await api.post('/chat', { message: text });
+      const response = await api.post('/chat', { message: text, history });
       const reply = String(response.data?.reply || '').trim();
       setMessages((current) => [
         ...current,
@@ -95,6 +100,7 @@ export default function HelpCenterPanel({ className }) {
         {
           id: nextMessageId(idRef),
           role: 'bot',
+          error: true,
           text: getApiError(error, 'Asisten sedang tidak dapat terhubung. Coba beberapa saat lagi.'),
         },
       ]);
@@ -170,10 +176,28 @@ export default function HelpCenterPanel({ className }) {
           )}
 
           {sending ? (
-            <div
-              className="h-3.5 w-[min(100%,14rem)] animate-[pulse_1.2s_ease-in-out_infinite] rounded-lg bg-ink/15"
-              aria-label="Asisten sedang mengetik"
-            />
+            <div className="flex justify-start">
+              <div className="max-w-[85%]">
+                <p className="mb-1 text-[0.6875rem] font-medium uppercase tracking-wider text-quiet">
+                  Asisten INFORSA Store
+                </p>
+                <div
+                  className="flex items-center gap-1.5 rounded-xl border border-hairline bg-canvas px-3.5 py-3"
+                  role="status"
+                  aria-label="Asisten sedang mengetik"
+                >
+                  <span className="sr-only">Asisten sedang mengetik</span>
+                  {[0, 150, 300].map((delay) => (
+                    <span
+                      key={delay}
+                      className="h-1.5 w-1.5 animate-bounce rounded-full bg-ink/45 motion-reduce:animate-none"
+                      style={{ animationDelay: `${delay}ms` }}
+                      aria-hidden="true"
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
           ) : null}
         </div>
 
@@ -186,7 +210,7 @@ export default function HelpCenterPanel({ className }) {
               id={inputId}
               type="text"
               autoComplete="off"
-              maxLength={600}
+              maxLength={500}
               className="h-11"
               placeholder="Tulis pertanyaanmu di sini..."
               value={input}
@@ -196,7 +220,7 @@ export default function HelpCenterPanel({ className }) {
               type="submit"
               variant="specular"
               className="h-11 shrink-0"
-              disabled={sending || input.trim() === ''}
+              disabled={sending || !input.trim()}
             >
               <Send size={17} strokeWidth={1.75} aria-hidden="true" />
               Kirim

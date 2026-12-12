@@ -43,6 +43,8 @@ instore/
     │   ├── migrate.js            # Pembaruan skema untuk database yang sudah ada
     │   ├── database.sql          # Referensi skema dan data awal
     │   ├── testimoniDefaults.js  # Dokumentasi dan ulasan awal
+    │   ├── services/
+    │   │   └── aiService.js      # Adapter Groq/Gemini/Custom AI dan fallback FAQ
     │   ├── data/                 # CSV layanan, teknisi, slot, dan pesanan lama
     │   ├── uploads/              # desain, bukti, qris, dan testimoni
     │   └── .env.example          # Contoh konfigurasi backend
@@ -90,13 +92,13 @@ Semua endpoint memakai prefiks `/api/v1`.
 | Pengguna | `GET`, `POST` | `/users` | Admin |
 | Pengguna | `PATCH` | `/users/:id/password` | Admin |
 | Pengguna | `DELETE` | `/users/:id` | Admin |
-| Chat | `POST` | `/chat` | Publik, memakai jawaban FAQ dari data layanan dan toko |
+| Chat | `POST` | `/chat` | Publik, Groq/Gemini/Custom AI dengan fallback FAQ, maksimal 20 pesan per 5 menit per IP |
 
 ## Keamanan
 
 - **Helmet.js** memasang header keamanan dasar, termasuk kebijakan `cross-origin-resource-policy` untuk file unggahan.
 - **CORS** hanya mengizinkan origin dari `FRONTEND_URL`, dengan nilai bawaan `http://localhost:5173`.
-- **Rate limit** memakai tabel batas waktu per IP dan mengirim header `Retry-After` saat respons `429`.
+- **Rate limit** memakai tabel batas waktu per IP dan mengirim header `Retry-After` saat respons `429`. Login dibatasi 10 percobaan per 15 menit, pesanan 8 per 10 menit, unggahan bukti 10 per 15 menit, dan chat 20 pesan per 5 menit.
 - **Upload** memakai MIME allowlist. Gambar hanya JPG, PNG, atau WEBP. Desain Konveksi boleh PDF atau ZIP. Ukuran maksimal 5 MB untuk gambar dan 15 MB untuk desain.
 - **Nama file unggahan** dibuat acak dengan `crypto.randomUUID()` dan ekstensi ditentukan dari MIME, bukan dari nama file asli.
 - **Query** yang menerima input pengguna memakai placeholder `$1`, `$2`, dan seterusnya.
@@ -160,9 +162,19 @@ JWT_EXPIRES_IN=8h
 
 WA_CONTACT=6281234567890
 WA_DISPLAY=+62 812-3456-7890
+
+AI_PROVIDER=groq
+GROQ_API_KEY=
+GROQ_MODEL=llama-3.3-70b-versatile
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash
+CUSTOM_AI_URL=http://localhost:8000/predict
+CUSTOM_AI_API_KEY=
 ```
 
 Notifikasi email bersifat opsional. Isi `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `EMAIL_TEKNISI`, dan `EMAIL_KONVEKSI` bila fitur email ingin diaktifkan.
+
+Chatbot AI memakai `AI_PROVIDER=groq` secara bawaan. Isi `GROQ_API_KEY` untuk memakai Groq. Untuk Gemini, ubah `AI_PROVIDER=gemini` dan isi `GEMINI_API_KEY`; untuk model sendiri, ubah `AI_PROVIDER=custom` dan isi `CUSTOM_AI_URL`. Jika API key kosong, provider error, atau request melewati 12 detik, endpoint chat otomatis memakai jawaban FAQ.
 
 ### 3. Isi data awal
 
