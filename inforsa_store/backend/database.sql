@@ -93,6 +93,9 @@ CREATE TABLE IF NOT EXISTS pesanan (
     CHECK (status IN ('Menunggu Konfirmasi', 'Menunggu Pembayaran DP', 'Diproses', 'Selesai', 'Ditolak')),
   dikonfirmasi_oleh INTEGER REFERENCES admin(id_admin),
   alasan_ditolak TEXT,
+  jenis_penolakan VARCHAR(30) DEFAULT NULL,
+  catatan_penolakan TEXT DEFAULT NULL,
+  file_revisi TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT chk_pesanan_jalur CHECK (
     (id_slot IS NULL OR perangkat IS NOT NULL)
@@ -116,6 +119,9 @@ ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS waktu_upload_dp TIMESTAMPTZ;
 ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS dp_terverifikasi BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS alasan_tolak_dp TEXT;
 ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS bahan VARCHAR(40);
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS jenis_penolakan VARCHAR(30) DEFAULT NULL;
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS catatan_penolakan TEXT DEFAULT NULL;
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS file_revisi TEXT;
 
 ALTER TABLE pesanan DROP CONSTRAINT IF EXISTS pesanan_status_check;
 ALTER TABLE pesanan ALTER COLUMN status TYPE VARCHAR(30);

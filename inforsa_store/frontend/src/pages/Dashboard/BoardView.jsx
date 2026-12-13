@@ -21,6 +21,7 @@ import {
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
+import { Select } from '../../components/ui/select';
 import { Textarea } from '../../components/ui/textarea';
 import { Badge } from '../../components/ui/badge';
 import {
@@ -102,6 +103,25 @@ const FIELD_FILTERS = [
 
 const FOTO_ACCEPT = ['.jpg', '.jpeg', '.png', '.webp'];
 const FOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+const REJECT_OPTIONS = [
+  {
+    value: 'desain',
+    label: 'Desain Ditolak (Minta Kirim Desain Baru)',
+  },
+  {
+    value: 'qris',
+    label: 'Pembayaran QRIS Tidak Valid (Minta Bukti Pembayaran Valid)',
+  },
+  { value: 'lainnya', label: 'Lainnya' },
+];
+
+const REJECT_TEMPLATES = {
+  desain: 'Desain yang dikirim belum dapat diproses. Silakan kirim file desain baru.',
+  qris: 'Bukti pembayaran QRIS tidak valid. Silakan unggah bukti pembayaran QRIS baru.',
+  lainnya: 'Pesanan memerlukan revisi. Silakan kirim file revisi sesuai instruksi.',
+};
+
 const SESI_LABEL = {
   Pagi: 'Pagi · 09.00–12.00 WITA',
   Siang: 'Siang · 13.00–15.30 WITA',
@@ -172,7 +192,8 @@ function BoardCard({ order, busy, showMoney, onOpen }) {
         {order?.nama_customer}
       </p>
       <p className="mt-0.5 line-clamp-1 text-xs leading-snug text-muted">
-        {order?.jenis_layanan} · {order?.jumlah} unit
+        {order?.jenis_layanan} · {order?.jumlah}{' '}
+        {order?.jenis_layanan === 'Konveksi' ? 'pcs' : 'unit'}
         {showMoney && total !== undefined && total !== null ? ` · ${formatRupiah(total)}` : ''}
         {busy ? ' · menyimpan…' : ''}
       </p>
@@ -214,6 +235,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
 
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [rejectJenis, setRejectJenis] = useState('');
 
   const [confirmTarget, setConfirmTarget] = useState(null);
   const [confirmForm, setConfirmForm] = useState('');
@@ -398,9 +420,15 @@ export default function BoardView({ scope, title, showMoney = false, role = null
     if (!rejectTarget) return;
     const target = rejectTarget;
     const reason = rejectReason.trim();
+    if (!reason || !rejectJenis) return;
+
     setRejectTarget(null);
     setRejectReason('');
-    moveOrder(target, 'Ditolak', { alasan_ditolak: reason || null });
+    setRejectJenis('');
+    moveOrder(target, 'Ditolak', {
+      jenis_penolakan: rejectJenis,
+      catatan_penolakan: reason,
+    });
   }
 
   function openConfirm(order) {
@@ -528,6 +556,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
       setDetailTarget(null);
       setRejectTarget(order);
       setRejectReason('');
+      setRejectJenis('');
       return;
     }
     if (
@@ -1085,7 +1114,9 @@ export default function BoardView({ scope, title, showMoney = false, role = null
                 {detailTarget.bahan ? (
                   <DetailRow label="Bahan">{detailTarget.bahan}</DetailRow>
                 ) : null}
-                <DetailRow label="Jumlah">{detailTarget.jumlah} unit</DetailRow>
+                <DetailRow label="Jumlah">
+                  {detailTarget.jumlah} {detailTarget.jenis_layanan === 'Konveksi' ? 'pcs' : 'unit'}
+                </DetailRow>
                 {detailRincian.length > 0 ? (
                   <DetailRow label="Rincian Ukuran">
                     <span className="font-mono">
@@ -1117,8 +1148,17 @@ export default function BoardView({ scope, title, showMoney = false, role = null
                 {detailTarget.catatan ? (
                   <DetailRow label="Catatan">{detailTarget.catatan}</DetailRow>
                 ) : null}
-                {detailTarget.alasan_ditolak ? (
-                  <DetailRow label="Alasan Ditolak">{detailTarget.alasan_ditolak}</DetailRow>
+                {detailTarget.jenis_penolakan || detailTarget.alasan_ditolak ? (
+                  <>
+                    {detailTarget.jenis_penolakan ? (
+                      <DetailRow label="Jenis Penolakan">{detailTarget.jenis_penolakan}</DetailRow>
+                    ) : null}
+                    {(detailTarget.catatan_penolakan || detailTarget.alasan_ditolak) ? (
+                      <DetailRow label="Catatan Penolakan">
+                        {detailTarget.catatan_penolakan || detailTarget.alasan_ditolak}
+                      </DetailRow>
+                    ) : null}
+                  </>
                 ) : null}
                 {detailDesign ? (
                   <DetailRow label="File Desain">
@@ -1470,6 +1510,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
           if (!open) {
             setRejectTarget(null);
             setRejectReason('');
+            setRejectJenis('');
           }
         }}
       >
@@ -1478,17 +1519,40 @@ export default function BoardView({ scope, title, showMoney = false, role = null
             <DialogHeader>
               <DialogTitle>Tolak Pesanan {rejectTarget?.kode_pesanan}</DialogTitle>
               <DialogDescription>
-                Pesanan ditolak dan pelanggan melihat alasan pada tiket.
+                Pilih jenis penolakan dan tulis catatan yang akan dilihat pelanggan.
               </DialogDescription>
             </DialogHeader>
 
             <div>
-              <Label htmlFor="alasan-ditolak">Alasan Penolakan (opsional)</Label>
+              <Label htmlFor="jenis-penolakan">Jenis Penolakan</Label>
+              <Select
+                id="jenis-penolakan"
+                required
+                value={rejectJenis}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setRejectJenis(value);
+                  setRejectReason(REJECT_TEMPLATES[value] || '');
+                }}
+              >
+                <option value="" disabled>
+                  Pilih jenis penolakan
+                </option>
+                {REJECT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div>
+              <Label htmlFor="catatan-penolakan">Catatan Penolakan</Label>
               <Textarea
-                id="alasan-ditolak"
-                rows={3}
+                id="catatan-penolakan"
+                rows={4}
                 maxLength={500}
-                placeholder="Contoh: Sparepart sedang kosong atau desain tidak terbaca."
+                required
                 value={rejectReason}
                 onChange={(event) => setRejectReason(event.target.value)}
               />
@@ -1501,11 +1565,16 @@ export default function BoardView({ scope, title, showMoney = false, role = null
                 onClick={() => {
                   setRejectTarget(null);
                   setRejectReason('');
+                  setRejectJenis('');
                 }}
               >
                 Batal
               </Button>
-              <Button type="submit" variant="destructive" disabled={Boolean(actionKey)}>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={Boolean(actionKey) || !rejectJenis || !rejectReason.trim()}
+              >
                 Tolak Pesanan
               </Button>
             </DialogFooter>

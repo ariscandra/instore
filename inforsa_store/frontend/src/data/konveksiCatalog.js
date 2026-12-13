@@ -115,7 +115,7 @@ export const KONVEKSI_CATALOG = [
     butuh_jadwal: false,
     butuh_ukuran: false,
     sub_kategori: 'Lanyard',
-    keterangan_harga: 'Harga tetap per pcs',
+    keterangan_harga: 'Minimal harga normal 20 pcs; di bawah 20 pcs Rp 23.000/pcs.',
     sumber_harga: 'DUMMY - konfirmasi PIC',
     isStartingPrice: false,
   },

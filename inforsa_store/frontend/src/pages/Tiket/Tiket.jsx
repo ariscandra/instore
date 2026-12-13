@@ -28,6 +28,13 @@ function LaneIcon({ jenis, perangkat, size = 20 }) {
 
 const BUKTI_ACCEPT = ['.jpg', '.jpeg', '.png', '.webp'];
 const BUKTI_MAX_BYTES = 5 * 1024 * 1024;
+const REVISI_DESAIN_ACCEPT = ['.png', '.jpg', '.jpeg', '.webp', '.pdf', '.zip'];
+const REVISI_DESAIN_MAX_BYTES = 15 * 1024 * 1024;
+const REJECTION_LABEL = {
+  desain: 'Desain Ditolak',
+  qris: 'Pembayaran QRIS Tidak Valid',
+  lainnya: 'Pesanan Ditolak',
+};
 
 function formatWaktuUpload(value) {
   if (!value) return '';
@@ -362,7 +369,207 @@ function QrisPaymentCard({ pesanan, qrisSettings, onRefresh }) {
 }
 
 
-function TicketDetails({ pesanan, qrisSettings, onRefresh }) {
+function RejectedOrderCard({ pesanan, qrisSettings, onUpdated }) {
+  const jenis = ['desain', 'qris', 'lainnya'].includes(pesanan.jenis_penolakan)
+    ? pesanan.jenis_penolakan
+    : 'lainnya';
+  const isQris = jenis === 'qris';
+  const accept = isQris ? BUKTI_ACCEPT : REVISI_DESAIN_ACCEPT;
+  const maxBytes = isQris ? BUKTI_MAX_BYTES : REVISI_DESAIN_MAX_BYTES;
+  const total = Number(pesanan.harga_final_rp ?? pesanan.total_harga_rp) || 0;
+  const nominalDp = Number(pesanan.nominal_dp) || Math.ceil(total * 0.5);
+  const qrisUrl = getAssetUrl(qrisSettings?.qris_url || '');
+  const note = pesanan.catatan_penolakan || pesanan.alasan_ditolak || '';
+
+  const [file, setFile] = useState(null);
+  const [nominal, setNominal] = useState(String(nominalDp));
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  function handleFile(event) {
+    const picked = event.target.files?.[0] || null;
+    if (!picked) {
+      setFile(null);
+      return;
+    }
+    const dotIndex = picked.name.lastIndexOf('.');
+    const ext = dotIndex >= 0 ? picked.name.slice(dotIndex).toLowerCase() : '';
+    if (!accept.includes(ext)) {
+      setError(
+        isQris
+          ? 'Format bukti tidak didukung. Gunakan JPG, JPEG, PNG, atau WEBP.'
+          : 'Format file tidak didukung. Gunakan PNG, JPG, JPEG, WEBP, PDF, atau ZIP.',
+      );
+      event.target.value = '';
+      setFile(null);
+      return;
+    }
+    if (picked.size === 0) {
+      setError('File yang dipilih kosong. Pilih file revisi yang valid.');
+      event.target.value = '';
+      setFile(null);
+      return;
+    }
+    if (picked.size > maxBytes) {
+      setError(
+        isQris
+          ? 'Ukuran bukti pembayaran maksimal 5 MB.'
+          : 'Ukuran file desain maksimal 15 MB.',
+      );
+      event.target.value = '';
+      setFile(null);
+      return;
+    }
+    setFile(picked);
+    setError('');
+  }
+
+  async function submitResubmit(event) {
+    event.preventDefault();
+    if (saving) return;
+
+    if (isQris) {
+      const nominalValue = Number(nominal);
+      if (!Number.isFinite(nominalValue) || nominalValue < nominalDp) {
+        setError(`Nominal transfer minimal ${formatRupiah(nominalDp)} (DP 50%).`);
+        return;
+      }
+    }
+    if (!file) {
+      setError('Pilih file revisi terlebih dahulu.');
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    try {
+      const formData = new FormData();
+      formData.append('file_revisi', file);
+      if (isQris) formData.append('nominal_transfer', String(Number(nominal)));
+      const response = await api.patch(
+        `/pesanan/${encodeURIComponent(pesanan.kode_pesanan)}/resubmit`,
+        formData,
+        { headers: { 'Content-Type': 'multipart/form-data' } },
+      );
+      onUpdated?.(response.data);
+    } catch (requestError) {
+      setError(getApiError(requestError, 'File revisi gagal dikirim.'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="mt-6 rounded-2xl border border-hairline bg-surface p-4" aria-live="polite">
+      <h2 className="text-base font-medium leading-snug">{REJECTION_LABEL[jenis]}</h2>
+      <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted">
+        {note || 'Admin meminta revisi sebelum pesanan dapat diproses.'}
+      </p>
+
+      {isQris ? (
+        <div className="mt-4 rounded-xl border border-hairline bg-canvas p-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium leading-snug text-muted">DP Minimal 50%</p>
+              <p className="mt-0.5 font-mono text-lg font-medium tabular-nums">
+                {formatRupiah(nominalDp)}
+              </p>
+            </div>
+            {qrisSettings?.rekening_alternatif ? (
+              <p className="max-w-[24rem] text-xs leading-relaxed text-quiet">
+                Rekening alternatif: {qrisSettings.rekening_alternatif}
+              </p>
+            ) : null}
+          </div>
+          {qrisUrl ? (
+            <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:items-center">
+              <a
+                className="block overflow-hidden rounded-xl border border-hairline bg-surface"
+                href={qrisUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <img
+                  className="mx-auto block h-auto w-full max-w-[220px]"
+                  src={qrisUrl}
+                  alt={`QRIS ${qrisSettings?.nama_merchant || 'INFORSA STORE'}`}
+                  width={720}
+                  height={720}
+                  loading="lazy"
+                />
+              </a>
+              <p className="text-[0.8125rem] leading-relaxed text-muted">
+                Pindai QRIS {qrisSettings?.nama_merchant || 'INFORSA STORE'}, transfer
+                minimal {formatRupiah(nominalDp)}, lalu unggah bukti pembayaran baru.
+              </p>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      <form onSubmit={submitResubmit} className="mt-4 grid gap-3" noValidate>
+        {isQris ? (
+          <div>
+            <Label htmlFor="revisi-nominal">Nominal yang Ditransfer</Label>
+            <Input
+              id="revisi-nominal"
+              type="number"
+              min={nominalDp}
+              step={1}
+              inputMode="numeric"
+              value={nominal}
+              onChange={(event) => {
+                setNominal(event.target.value);
+                if (error) setError('');
+              }}
+            />
+          </div>
+        ) : null}
+
+        <div>
+          <Label htmlFor="revisi-file">
+            {isQris ? 'Bukti Pembayaran QRIS Baru' : jenis === 'desain' ? 'File Desain Baru' : 'File Revisi'}
+          </Label>
+          <label
+            className="flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-hairline bg-canvas p-4 text-center text-muted transition-colors hover:border-ink/35 hover:text-ink"
+            htmlFor="revisi-file"
+          >
+            <Upload size={20} strokeWidth={1.75} aria-hidden="true" />
+            <span className="text-sm font-medium">
+              {file ? file.name : isQris ? 'Pilih bukti pembayaran baru' : 'Pilih file revisi'}
+            </span>
+            <span className="text-[0.8125rem] leading-relaxed">
+              {isQris ? 'JPG, JPEG, PNG, WEBP · maks 5 MB' : 'PNG, JPG, JPEG, WEBP, PDF, ZIP · maks 15 MB'}
+            </span>
+            <input
+              id="revisi-file"
+              className="sr-only"
+              type="file"
+              accept={accept.join(',')}
+              required
+              onChange={handleFile}
+            />
+          </label>
+        </div>
+
+        {error ? (
+          <p className="text-sm font-medium text-red-500" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        <Button type="submit" variant="specular" disabled={saving}>
+          {saving ? 'Mengirim...' : 'Kirim Revisi'}
+        </Button>
+        <p className="text-xs leading-relaxed text-muted">
+          Setelah dikirim, status pesanan diperbarui otomatis dan Admin memeriksa revisi Anda.
+        </p>
+      </form>
+    </section>
+  );
+}
+
+function TicketDetails({ pesanan, qrisSettings, onRefresh, onUpdated }) {
   const [copyState, setCopyState] = useState('idle');
   const timerRef = useRef(null);
   const code = pesanan?.kode_pesanan || '';
@@ -424,9 +631,11 @@ function TicketDetails({ pesanan, qrisSettings, onRefresh }) {
         }`
       : jadwalTentatif;
   const designUrl = getAssetUrl(pesanan.file_desain);
-  const sentence = pesanan.alasan_ditolak
-    ? `Alasan penolakan: ${pesanan.alasan_ditolak}`
-    : pesanan.kalimat || '';
+  const revisiUrl = getAssetUrl(pesanan.file_revisi);
+  const sentence =
+    pesanan.status !== 'Ditolak' && pesanan.alasan_ditolak
+      ? `Alasan penolakan: ${pesanan.alasan_ditolak}`
+      : pesanan.kalimat || '';
 
   return (
     <article aria-label={`Tiket pesanan ${code}`}>
@@ -504,6 +713,38 @@ function TicketDetails({ pesanan, qrisSettings, onRefresh }) {
           <dd className="mt-0.5 text-[0.9375rem] leading-relaxed break-words">{pesanan.nama_customer}</dd>
         </div>
 
+        <div>
+          <dt className="text-xs font-medium leading-snug text-muted">No. Telepon</dt>
+          <dd className="mt-0.5 text-[0.9375rem] leading-relaxed break-words">
+            {pesanan.no_telepon ? (
+              <a
+                className="font-medium underline underline-offset-4"
+                href={`tel:${String(pesanan.no_telepon).replace(/[^\d+]/g, '')}`}
+              >
+                {pesanan.no_telepon}
+              </a>
+            ) : (
+              '-'
+            )}
+          </dd>
+        </div>
+
+        <div>
+          <dt className="text-xs font-medium leading-snug text-muted">Email</dt>
+          <dd className="mt-0.5 text-[0.9375rem] leading-relaxed break-all">
+            {pesanan.email_pelanggan ? (
+              <a
+                className="font-medium underline underline-offset-4"
+                href={`mailto:${pesanan.email_pelanggan}`}
+              >
+                {pesanan.email_pelanggan}
+              </a>
+            ) : (
+              '-'
+            )}
+          </dd>
+        </div>
+
         {servis ? (
           <div>
             <dt className="text-xs font-medium leading-snug text-muted">Perangkat</dt>
@@ -515,7 +756,7 @@ function TicketDetails({ pesanan, qrisSettings, onRefresh }) {
           <div>
             <dt className="text-xs font-medium leading-snug text-muted">Jumlah</dt>
             <dd className="mt-0.5 text-[0.9375rem] leading-relaxed break-words">
-              {pesanan.jumlah} unit
+              {pesanan.jumlah} pcs
             </dd>
           </div>
         )}
@@ -581,6 +822,22 @@ function TicketDetails({ pesanan, qrisSettings, onRefresh }) {
           </div>
         ) : null}
 
+        {revisiUrl ? (
+          <div className="sm:col-span-2">
+            <dt className="text-xs font-medium leading-snug text-muted">File Revisi</dt>
+            <dd className="mt-0.5 text-[0.9375rem] leading-relaxed break-words">
+              <a
+                href={revisiUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium underline underline-offset-4"
+              >
+                Lihat / Unduh File Revisi
+              </a>
+            </dd>
+          </div>
+        ) : null}
+
         {pesanan.catatan ? (
           <div className="sm:col-span-2">
             <dt className="text-xs font-medium leading-snug text-muted">Keluhan / Catatan</dt>
@@ -621,6 +878,14 @@ function TicketDetails({ pesanan, qrisSettings, onRefresh }) {
           <CheckCircle2 size={16} strokeWidth={1.75} aria-hidden="true" className="flex-none" />
           DP sudah terverifikasi. Pesanan sedang diproses.
         </p>
+      ) : null}
+
+      {pesanan.status === 'Ditolak' ? (
+        <RejectedOrderCard
+          pesanan={pesanan}
+          qrisSettings={qrisSettings}
+          onUpdated={onUpdated}
+        />
       ) : null}
 
       {pesanan.status === 'Menunggu Pembayaran DP' ? (
@@ -797,7 +1062,9 @@ export default function Tiket({ route, navigate, mode = 'ticket' }) {
   const [loading, setLoading] = useState(Boolean(kodeFromRoute));
   const [error, setError] = useState('');
 
-  const needsQris = pesanan?.status === 'Menunggu Pembayaran DP' && !pesanan?.bukti_dp_url;
+  const needsQris =
+    (pesanan?.status === 'Menunggu Pembayaran DP' && !pesanan?.bukti_dp_url) ||
+    (pesanan?.status === 'Ditolak' && pesanan?.jenis_penolakan === 'qris');
 
   useEffect(() => {
     if (!needsQris) return undefined;
@@ -872,6 +1139,10 @@ export default function Tiket({ route, navigate, mode = 'ticket' }) {
     fetchOrder(code);
   }
 
+  function handleOrderUpdated(updated) {
+    if (updated) setPesanan((current) => ({ ...current, ...updated }));
+  }
+
   return (
     <div className="mx-auto w-[min(100%-2rem,80rem)] py-8 pb-16 lg:w-[min(100%-10rem,80rem)]">
       <a
@@ -934,6 +1205,7 @@ export default function Tiket({ route, navigate, mode = 'ticket' }) {
                       pesanan={pesanan}
                       qrisSettings={qrisSettings}
                       onRefresh={() => fetchOrder(pesanan.kode_pesanan)}
+                      onUpdated={handleOrderUpdated}
                     />
                   </div>
                 ) : null}
@@ -946,6 +1218,7 @@ export default function Tiket({ route, navigate, mode = 'ticket' }) {
                   pesanan={pesanan}
                   qrisSettings={qrisSettings}
                   onRefresh={() => fetchOrder(pesanan.kode_pesanan)}
+                  onUpdated={handleOrderUpdated}
                 />
               </div>
             ) : (

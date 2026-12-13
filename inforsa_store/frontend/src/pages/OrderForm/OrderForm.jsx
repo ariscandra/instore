@@ -36,8 +36,20 @@ const DESIGN_ACCEPT = ['.png', '.jpg', '.jpeg', '.webp', '.pdf', '.zip'];
 // Katalog Servis resmi INSERVICE (dipakai sebagai fallback pencarian layanan).
 export { SERVIS_CATALOG } from '../../data/servisCatalog';
 const DESIGN_MAX_BYTES = 15 * 1024 * 1024;
+const LANYARD_SMALL_PRICE = 23000;
+const LANYARD_NORMAL_MIN_QTY = 20;
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/;
+const EMAIL_PATTERN =
+  /^[a-z0-9](?:[a-z0-9._%+-]*[a-z0-9])?@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}$/i;
+const DUMMY_DOMAINS = [
+  'example.com',
+  'example.net',
+  'example.org',
+  'test.com',
+  'test.net',
+  'invalid',
+  'localhost',
+];
 const TEMP_EMAIL_KEYWORDS = [
   '10minutemail',
   'dispostable',
@@ -80,16 +92,34 @@ function isValidPhone(raw) {
   return /^08\d{8,11}$/.test(phone);
 }
 
+function isBlockedEmailDomain(domain) {
+  const labels = domain.toLowerCase().split('.');
+  if (DUMMY_DOMAINS.some((dummy) => domain === dummy || domain.endsWith(`.${dummy}`))) {
+    return true;
+  }
+
+  return TEMP_EMAIL_KEYWORDS.some((keyword) => {
+    const normalized = keyword.toLowerCase();
+    if (normalized.includes('.')) {
+      return domain === normalized || domain.endsWith(`.${normalized}`);
+    }
+    return labels.includes(normalized);
+  });
+}
+
 function validateEmail(raw) {
   const email = String(raw || '').trim().toLowerCase();
   if (!email) return 'Email aktif wajib diisi.';
   if (email.length > 120 || !EMAIL_PATTERN.test(email)) {
     return 'Format email tidak valid. Contoh: nama@gmail.com.';
   }
-  const domain = email.split('@')[1] || '';
-  const isTemporary = TEMP_EMAIL_KEYWORDS.some((temp) => domain.includes(temp));
-  if (isTemporary) {
-    return 'Email sementara tidak diperbolehkan. Gunakan email aktif.';
+
+  const atIndex = email.lastIndexOf('@');
+  const localPart = email.slice(0, atIndex);
+  const domain = email.slice(atIndex + 1);
+  if (localPart.includes('..')) return 'Format email tidak valid. Contoh: nama@gmail.com.';
+  if (isBlockedEmailDomain(domain)) {
+    return 'Email sementara atau domain contoh tidak diperbolehkan. Gunakan email aktif.';
   }
   return '';
 }
@@ -152,6 +182,12 @@ export default function OrderForm({ route, navigate }) {
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
   const [errors, setErrors] = useState({});
+  const [emailDomain, setEmailDomain] = useState({ status: 'idle', email: '', message: '' });
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const emailDomainInvalid =
+    emailDomain.status === 'invalid' && emailDomain.email === normalizedEmail;
+  const emailChecking = emailDomain.status === 'checking' && emailDomain.email === normalizedEmail;
 
   const loading = services === null;
   const selectedServices = useMemo(() => {
@@ -199,12 +235,48 @@ export default function OrderForm({ route, navigate }) {
     };
   }, []);
 
+  useEffect(() => {
+    const emailValue = email.trim().toLowerCase();
+    if (!emailValue || validateEmail(emailValue)) {
+      return undefined;
+    }
+
+    let alive = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setEmailDomain({ status: 'checking', email: emailValue, message: '' });
+      api
+        .post('/validate-email', { email: emailValue }, { signal: controller.signal })
+        .then((response) => {
+          if (!alive) return;
+          const data = response.data || {};
+          setEmailDomain({
+            status: data.valid ? 'valid' : 'invalid',
+            email: emailValue,
+            message: data.message || '',
+          });
+        })
+        .catch((error) => {
+          if (!alive) return;
+          if (error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError') return;
+          setEmailDomain({ status: 'idle', email: '', message: '' });
+        });
+    }, 600);
+
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [email]);
+
   const lane = service?.jenis_layanan || '';
   const isServis = lane === 'Servis';
   const isKonveksi = lane === 'Konveksi';
   const needsSchedule = isServis && selectedServices.some((item) => item.butuh_jadwal);
   const needsSizes = isKonveksi && Boolean(service?.butuh_ukuran);
   const isPdh = isKonveksi && konveksiOrderId(service) === 'L14';
+  const isLanyard = isKonveksi && konveksiOrderId(service) === 'L13';
   const bahanOptions = isPdh
     ? Array.isArray(service?.bahanOptions) && service.bahanOptions.length > 0
       ? service.bahanOptions
@@ -230,6 +302,8 @@ export default function OrderForm({ route, navigate }) {
   const effectiveJumlah = isServis ? 1 : needsSizes ? totalSizeUnits : Math.max(1, jumlah);
   // Harga dasar selalu angka; "Mulai dari" hanya tampilan, tidak ikut parsing perhitungan.
   const hargaDasar = isPdh ? Number(activeBahan?.harga_rp) || 0 : servicePrice(service);
+  const hargaSatuan =
+    isLanyard && effectiveJumlah < LANYARD_NORMAL_MIN_QTY ? LANYARD_SMALL_PRICE : hargaDasar;
   const selectedTotal = selectedServices.reduce((sum, item) => sum + servicePrice(item), 0);
   const totalHarga = isServis
     ? selectedTotal
@@ -239,7 +313,8 @@ export default function OrderForm({ route, navigate }) {
           if (!qty) return sum;
           return sum + qty * (hargaDasar + konveksiJumboSurcharge(key));
         }, 0)
-      : hargaDasar * effectiveJumlah;
+      : hargaSatuan * effectiveJumlah;
+  const dpPerkiraan = isKonveksi && totalHarga > 0 ? Math.ceil(totalHarga / 2) : 0;
   const isStartingPrice = isStartingService(service);
   const totalIsStarting = isServis && selectedServices.some(isStartingService);
   const konveksiEmpty = isKonveksi && needsSizes && totalSizeUnits === 0;
@@ -334,6 +409,13 @@ export default function OrderForm({ route, navigate }) {
     }
     const emailError = validateEmail(email);
     if (emailError) next.email = emailError;
+    else if (
+      emailDomain.status === 'invalid' &&
+      emailDomain.email === normalizedEmail &&
+      emailDomain.message
+    ) {
+      next.email = emailDomain.message;
+    }
     if (!isValidPhone(noTelepon)) {
       next.noTelepon = 'Nomor tidak valid. Contoh: 081234567890.';
     }
@@ -347,10 +429,10 @@ export default function OrderForm({ route, navigate }) {
       next.sesi = 'Pilih sesi kedatangan.';
     }
     if (needsSizes && totalSizeUnits < 1) {
-      next.sizes = 'Isi minimal 1 unit pada rincian ukuran.';
+      next.sizes = 'Isi minimal 1 pcs pada rincian ukuran.';
     }
     if (!needsSizes && isKonveksi && effectiveJumlah < 1) {
-      next.jumlah = 'Jumlah minimal 1 unit.';
+      next.jumlah = 'Jumlah minimal 1 pcs.';
     }
     if (isPdh && !activeBahan) {
       next.bahan = 'Pilih bahan PDH.';
@@ -476,14 +558,25 @@ export default function OrderForm({ route, navigate }) {
           value={email}
           onChange={(event) => {
             setEmail(event.target.value);
+            setEmailDomain({ status: 'idle', email: '', message: '' });
             setErrors((current) => ({ ...current, email: validateEmail(event.target.value) }));
           }}
-          aria-invalid={Boolean(errors.email)}
-          aria-describedby={errors.email ? 'error-email' : 'email-hint'}
+          aria-invalid={Boolean(errors.email) || emailDomainInvalid}
+          aria-describedby={
+            errors.email || emailDomainInvalid ? 'error-email' : 'email-hint'
+          }
         />
         {errors.email ? (
           <p id="error-email" className={fieldErrorClass} role="alert">
             {errors.email}
+          </p>
+        ) : emailDomainInvalid ? (
+          <p id="error-email" className={fieldErrorClass} role="alert">
+            {emailDomain.message}
+          </p>
+        ) : emailChecking ? (
+          <p id="email-hint" className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted">
+            Memeriksa domain email…
           </p>
         ) : (
           <p id="email-hint" className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted">
@@ -567,7 +660,7 @@ export default function OrderForm({ route, navigate }) {
   const quantityField =
     isKonveksi && !needsSizes ? (
       <div>
-        <Label htmlFor="jumlah">Jumlah Unit</Label>
+        <Label htmlFor="jumlah">Jumlah (pcs)</Label>
         <div className="flex items-stretch">
           <Button
             type="button"
@@ -591,7 +684,9 @@ export default function OrderForm({ route, navigate }) {
               setJumlah(Math.max(1, Number.parseInt(event.target.value, 10) || 1))
             }
             aria-invalid={Boolean(errors.jumlah)}
-            aria-describedby={errors.jumlah ? 'error-jumlah' : undefined}
+            aria-describedby={
+              errors.jumlah ? 'error-jumlah' : isLanyard ? 'hint-jumlah' : undefined
+            }
           />
           <Button
             type="button"
@@ -607,6 +702,10 @@ export default function OrderForm({ route, navigate }) {
         {errors.jumlah ? (
           <p id="error-jumlah" className={fieldErrorClass} role="alert">
             {errors.jumlah}
+          </p>
+        ) : isLanyard ? (
+          <p id="hint-jumlah" className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted">
+            Minimal order harga normal 20 pcs. Di bawah 20 pcs dikenakan Rp 23.000/pcs.
           </p>
         ) : null}
       </div>
@@ -750,9 +849,19 @@ export default function OrderForm({ route, navigate }) {
             {isServis
               ? `${selectedServices.length} jasa dalam 1 tiket.`
               : `${effectiveJumlah} pcs × ${
-                  hargaDasar === 0 ? 'Gratis' : formatRupiah(hargaDasar)
+                  hargaSatuan === 0 ? 'Gratis' : formatRupiah(hargaSatuan)
                 }${needsSizes && totalJumboUnits > 0 ? ' + tambahan ukuran jumbo' : ''}.`}
           </p>
+          {isKonveksi ? (
+            <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-hairline pt-2">
+              <span className="text-[0.8125rem] leading-relaxed text-quiet">
+                DP 50% (perkiraan)
+              </span>
+              <span className="font-mono text-[0.9375rem] font-medium tabular-nums">
+                {formatRupiah(dpPerkiraan)}
+              </span>
+            </div>
+          ) : null}
           {totalIsStarting ? (
             <p className="mt-1 text-[0.8125rem] leading-snug text-quiet" role="note">
               Total akhir dikonfirmasi teknisi setelah pengecekan perangkat.

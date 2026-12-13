@@ -92,7 +92,7 @@ Semua endpoint memakai prefiks `/api/v1`.
 | Pengguna | `GET`, `POST` | `/users` | Admin |
 | Pengguna | `PATCH` | `/users/:id/password` | Admin |
 | Pengguna | `DELETE` | `/users/:id` | Admin |
-| Chat | `POST` | `/chat` | Publik, Groq/Gemini/Custom AI dengan fallback FAQ, maksimal 20 pesan per 5 menit per IP |
+| Chat | `POST` | `/chat` | Publik, memakai jawaban FAQ dari data layanan dan toko |
 
 ## Keamanan
 
@@ -173,8 +173,6 @@ CUSTOM_AI_API_KEY=
 ```
 
 Notifikasi email bersifat opsional. Isi `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `EMAIL_TEKNISI`, dan `EMAIL_KONVEKSI` bila fitur email ingin diaktifkan.
-
-Chatbot AI memakai `AI_PROVIDER=groq` secara bawaan. Isi `GROQ_API_KEY` untuk memakai Groq. Untuk Gemini, ubah `AI_PROVIDER=gemini` dan isi `GEMINI_API_KEY`; untuk model sendiri, ubah `AI_PROVIDER=custom` dan isi `CUSTOM_AI_URL`. Jika API key kosong, provider error, atau request melewati 12 detik, endpoint chat otomatis memakai jawaban FAQ.
 
 ### 3. Isi data awal
 
