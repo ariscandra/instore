@@ -1,17 +1,17 @@
-﻿const express = require('express');
+﻿const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
+
+const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
-const dns = require('dns').promises;
-require('dotenv').config({ path: path.join(__dirname, '.env') });
 const pool = require('./db');
-require('dotenv').config();
 
+const { generateChatReply } = require('./services/aiService');
 const { validateEmailWithMx } = require('./utils/emailValidator');
 const {
   sendTicketCreated,
