@@ -20,7 +20,7 @@ const FAQS = [
   {
     question: 'Berapa harga konveksi PDH dan ukuran jumbo?',
     answer:
-      'PDH American Drill mulai Rp135.000 dan Japanese Drill mulai Rp150.000 untuk ukuran S–XL. Ukuran di atas XL dikenakan tambahan +Rp10.000/pcs per kenaikan X (XXL +10k, XXXL +20k, XXXXL +30k), sedangkan Lanyard fix Rp20.000.',
+      'PDH American Drill mulai Rp135.000 dan Japanese Drill mulai Rp150.000 untuk ukuran S–XL. Ukuran di atas XL dikenakan tambahan +Rp10.000/pcs per kenaikan X (XXL +10k, XXXL +20k, XXXXL +30k), sedangkan Lanyard harga normal Rp20.000/pcs untuk minimal 20 pcs; di bawah 20 pcs Rp23.000/pcs.',
   },
   {
     question: 'Format file desain apa saja yang diterima untuk konveksi?',

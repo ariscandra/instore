@@ -152,6 +152,9 @@ async function createSchema(client) {
         CHECK (status IN ('Menunggu Konfirmasi', 'Menunggu Pembayaran DP', 'Diproses', 'Selesai', 'Ditolak')),
       dikonfirmasi_oleh INTEGER REFERENCES admin(id_admin),
       alasan_ditolak TEXT,
+      jenis_penolakan VARCHAR(30) DEFAULT NULL,
+      catatan_penolakan TEXT DEFAULT NULL,
+      file_revisi TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       CONSTRAINT chk_pesanan_jalur CHECK (
         (id_slot IS NULL OR perangkat IS NOT NULL)

@@ -91,6 +91,8 @@ Semua endpoint memakai prefiks `/api/v1`.
 | Pengguna | `PATCH` | `/users/:id/password` | Admin |
 | Pengguna | `DELETE` | `/users/:id` | Admin |
 | Chat | `POST` | `/chat` | Publik, memakai jawaban FAQ dari data layanan dan toko |
+| Validasi email | `POST` | `/validate-email` | Publik, cek format dan MX record domain |
+| Uji email | `POST` | `/email/test` | Admin pada produksi, publik saat non-produksi |
 
 ## Keamanan
 
@@ -162,7 +164,7 @@ WA_CONTACT=6281234567890
 WA_DISPLAY=+62 812-3456-7890
 ```
 
-Notifikasi email bersifat opsional. Isi `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `EMAIL_TEKNISI`, dan `EMAIL_KONVEKSI` bila fitur email ingin diaktifkan.
+Notifikasi email memakai `nodemailer` dan bersifat opsional. Isi `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `EMAIL_TEKNISI`, dan `EMAIL_KONVEKSI` bila fitur email ingin diaktifkan. Gunakan `SMTP_SECURE=true` untuk port `465`. Untuk Gmail, pakai App Password, bukan password akun. Jika kredensial kosong atau pengiriman gagal, transaksi database tetap berjalan dan error dicatat sebagai `[EmailService]`. Pesanan baru menolak domain email tanpa MX record, dan form pemesanan memeriksa domain dengan jeda 600 ms.
 
 ### 3. Isi data awal
 

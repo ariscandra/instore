@@ -7,8 +7,8 @@ const KONVEKSI_AKTIF = [
     id_layanan: 'L13',
     kode_layanan: 'KNV-LNY',
     nama_layanan: 'Lanyard & ID Card',
-    harga_rp: 15000,
-    butuh_ukuran: true,
+    harga_rp: 20000,
+    butuh_ukuran: false,
     sub_kategori: 'Lanyard',
   },
   {
@@ -65,6 +65,11 @@ async function main() {
       'ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS dp_terverifikasi BOOLEAN NOT NULL DEFAULT FALSE',
     );
     await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS alasan_tolak_dp TEXT');
+    await client.query(
+      'ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS jenis_penolakan VARCHAR(30) DEFAULT NULL',
+    );
+    await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS catatan_penolakan TEXT DEFAULT NULL');
+    await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS file_revisi TEXT');
 
     await client.query(`ALTER TABLE pesanan DROP CONSTRAINT IF EXISTS pesanan_status_check`);
     await client.query('ALTER TABLE pesanan ALTER COLUMN status TYPE VARCHAR(30)');
