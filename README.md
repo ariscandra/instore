@@ -33,14 +33,184 @@ Pembayaran, WhatsApp, Instagram, spreadsheet hidup, dan status kelima tidak masu
 
 ### 1. Problem Statement
 
-Ada dua fitur AI yang dikembangkan untuk membantu customer mendapatkan informasi dan konfirmasi pesanan.
+INFORSA STORE menyediakan layanan konveksi dan servis elektronik. Dalam proses pemesanan, pelanggan membutuhkan informasi yang jelas mengenai pesanan yang telah dibuat serta panduan dasar terkait proses pemesanan dan pemilihan jadwal servis.
 
-1. **Kalimat konfirmasi pesanan.** Sistem menggunakan Generative AI untuk menyusun informasi pesanan menjadi kalimat konfirmasi yang mudah dipahami customer. Kalimat tersebut menyatakan bahwa pesanan sedang diproses.
+Untuk mendukung kebutuhan tersebut, komponen AI Engineering mengembangkan dua fitur berbasis Generative AI:
 
-2. **Chatbot.** Customer dapat bertanya mengenai informasi dasar, seperti cara pemesanan dan pemilihan jadwal. Pertanyaan diteruskan melalui server aplikasi ke layanan AI. Jika layanan AI mengalami kendala, sistem menggunakan jawaban alternatif yang sudah disiapkan.
+1. **Order Confirmation Generator**
 
-Kedua fitur menggunakan data dummy untuk kebutuhan demonstrasi. AI tidak digunakan untuk mengambil keputusan
-bisnis secara mandiri.
+   Fitur ini menghasilkan kalimat konfirmasi berdasarkan data pesanan yang diterima sistem. Informasi seperti kode pesanan, nama pelanggan, layanan yang dipilih, dan status pesanan disusun menjadi kalimat yang mudah dipahami. Respons AI digunakan untuk menyampaikan bahwa pesanan telah diterima dan sedang diproses sesuai statusnya.
+
+2. **Customer Service Chatbot**
+
+   Fitur ini membantu pelanggan memperoleh informasi dasar mengenai proses pemesanan dan pemilihan jadwal servis melalui percakapan. Pertanyaan pelanggan diteruskan melalui backend aplikasi ke layanan AI untuk menghasilkan jawaban yang relevan dengan konteks INFORSA STORE.
+
+Kedua fitur dikembangkan menggunakan data dummy untuk kebutuhan pengujian dan demonstrasi. AI berperan sebagai pendukung penyampaian informasi, bukan sebagai pengambil keputusan bisnis secara mandiri.
+
+Apabila layanan AI tidak dapat diakses, sistem dirancang untuk menyediakan respons alternatif berbasis template atau jawaban yang telah disiapkan agar alur aplikasi tetap dapat digunakan.
+
+### 2. Data Sources & Preprocessing
+
+Pengembangan AI menggunakan dataset dummy yang disiapkan oleh tim Data Science. Dataset dibagi menjadi dua kelompok sesuai kebutuhan fitur.
+
+#### 2.1 Dataset Overview
+
+| Dataset | Jumlah Data | Penggunaan |
+|---|---:|---|
+| `pesanan.csv` | 178 | Pengujian Order Confirmation Generator |
+| `layanan.csv` | 12 | Referensi informasi layanan |
+| `slot_jadwal.csv` | 660 | Referensi jadwal servis |
+| `teknisi.csv` | 3 | Referensi informasi teknisi |
+| `intent_chatbot.csv` | 672 | Pengembangan intent classification |
+
+Dataset chatbot memiliki enam kategori intent: `tanya_layanan`, `pemesanan`, `jadwal_servis`, `cek_status`, `keluhan`, dan `lainnya`.
+
+Pembagian dataset intent terdiri dari 472 data training, 100 validation, dan 100 testing. Dataset bersifat sintetis dan dibentuk berdasarkan variasi template pertanyaan.
+
+#### 2.2 Data Validation
+
+Dataset operasional diperiksa untuk memastikan konsistensi referensi antar-data. Tidak ditemukan referensi layanan, slot jadwal, maupun teknisi yang tidak valid.
+
+Dari 178 pesanan, 139 membutuhkan jadwal dan memiliki slot, sedangkan 39 pesanan tidak membutuhkan jadwal.
+
+#### 2.3 Data Preprocessing
+
+Preprocessing diterapkan pada dataset intent chatbot melalui tahapan:
+
+- Text normalization menggunakan Unicode NFKC dan lowercase.
+- Penghapusan spasi berlebih.
+- Pemeriksaan missing values dan duplikasi.
+- Pemisahan dataset untuk intent dan subintent classification.
+- Validasi pembagian data berdasarkan grup template untuk mengurangi risiko data leakage.
+
+Hasil pemeriksaan menunjukkan tidak terdapat duplikasi teks setelah normalisasi. Nilai kosong pada atribut `subintent` dipertahankan karena memang tidak semua kategori intent membutuhkan subintent.
+
+#### 2.4 Feature Relevance
+
+Order Confirmation Generator menggunakan kode pesanan, nama customer, nama layanan, dan status sebagai informasi utama.
+
+Chatbot menggunakan dataset intent untuk mengenali maksud pertanyaan, sedangkan katalog layanan, jadwal, dan alur aplikasi menjadi referensi informasi jawaban.
+
+Seluruh dataset menggunakan data dummy, bukan data pelanggan asli.
+
+### 3. Model Selection & Experimentation
+
+Eksperimen Generative AI dilakukan menggunakan Gemini API untuk memilih model yang sesuai dengan kebutuhan Order Confirmation Generator.
+
+#### 3.1 Model Candidates
+
+Beberapa model diperiksa melalui eksperimen awal dan smoke test. Gemini 3.5 Flash-Lite dan Gemini 3.1 Flash-Lite dipilih sebagai kandidat evaluasi lanjutan setelah keduanya berhasil melewati smoke test.
+
+Model lain yang sempat diperiksa mengalami kendala generasi, ketersediaan endpoint, atau keterbatasan kuota API.
+
+#### 3.2 Experiment Configuration
+
+Kedua kandidat diuji menggunakan konfigurasi yang sama:
+
+| Parameter | Konfigurasi |
+|---|---|
+| Provider | Google Gemini API |
+| Dataset | 9 sampel pesanan |
+| System Prompt | Sama untuk kedua model |
+| Temperature | 0.2 |
+| Max Output Tokens | 512 |
+| Bahasa | Bahasa Indonesia |
+
+Sampel pengujian mencakup tiga status pesanan dengan distribusi seimbang: Dikonfirmasi, Ditolak, dan Menunggu.
+
+#### 3.3 Prompt Engineering
+
+System prompt dirancang untuk memastikan respons mengikuti data pesanan dan aturan konfirmasi yang ditetapkan.
+
+Instruksi utama mencakup penggunaan kode pesanan dan nama layanan secara akurat, larangan mengubah status pesanan, serta penyesuaian kalimat berdasarkan status Dikonfirmasi, Ditolak, atau Menunggu.
+
+User prompt menerima data pesanan secara dinamis dari input terstruktur.
+
+### 4. Model Evaluation
+
+Evaluasi dilakukan dengan membandingkan kualitas respons dan performa operasional kedua kandidat menggunakan sembilan sampel pesanan yang sama.
+
+#### 4.1 Evaluation Metrics
+
+Setiap respons dinilai menggunakan lima metrik dengan skala 1–5:
+
+- **Factual Accuracy:** ketepatan informasi terhadap data pesanan.
+- **Completeness:** kelengkapan informasi konfirmasi.
+- **Relevance:** kesesuaian respons dengan tujuan konfirmasi.
+- **Clarity:** kejelasan dan kemudahan memahami respons.
+- **Instruction Adherence:** kepatuhan terhadap system prompt.
+
+#### 4.2 Quality Evaluation Results
+
+| Metric | Gemini 3.5 Flash-Lite | Gemini 3.1 Flash-Lite |
+|---|---:|---:|
+| Factual Accuracy | 4.56 | 5.00 |
+| Completeness | 5.00 | 4.89 |
+| Relevance | 5.00 | 5.00 |
+| Clarity | 5.00 | 5.00 |
+| Instruction Adherence | 4.56 | 4.89 |
+| **Overall Average** | **4.82** | **4.96** |
+
+Gemini 3.1 Flash-Lite memperoleh nilai keseluruhan lebih tinggi. Gemini 3.5 Flash-Lite mengalami ketidaksesuaian penulisan kode pesanan pada dua sampel, sedangkan Gemini 3.1 Flash-Lite memiliki kekurangan kecil pada kelengkapan informasi di satu sampel.
+
+#### 4.3 Operational Performance
+
+Kedua model berhasil menyelesaikan sembilan sampel setelah proses retry.
+
+| Metric | Gemini 3.5 Flash-Lite | Gemini 3.1 Flash-Lite |
+|---|---:|---:|
+| Successful Requests | 9 | 9 |
+| Failed Requests (Final) | 0 | 0 |
+| Average Output Tokens | 39.44 | 41.00 |
+| Average Total Tokens | 280.67 | 282.22 |
+
+Gemini 3.5 Flash-Lite menggunakan sedikit lebih sedikit token. Namun, model tersebut sempat mengalami HTTP 503 pada satu sampel dan berhasil diproses setelah retry.
+
+### 5. Selected Model
+
+**Gemini 3.1 Flash-Lite** dipilih sebagai model untuk implementasi Order Confirmation Generator.
+
+Pemilihan didasarkan pada nilai Overall Average sebesar 4.96, lebih tinggi dibandingkan Gemini 3.5 Flash-Lite sebesar 4.82. Model ini menunjukkan hasil lebih baik dalam ketepatan informasi pesanan dan kepatuhan terhadap instruksi.
+
+Gemini 3.5 Flash-Lite digunakan sebagai model pembanding dalam eksperimen, bukan sebagai fallback otomatis.
+
+Evaluasi masih terbatas pada sembilan sampel pesanan sehingga hasilnya dapat ditinjau kembali menggunakan data pengujian yang lebih banyak.
+
+### 6. AI Integration
+
+Komponen AI dirancang untuk diakses melalui backend aplikasi, bukan secara langsung dari frontend.
+
+#### 6.1 Integration Architecture
+
+Arsitektur integrasi yang direncanakan:
+
+- **Frontend:** React mengirimkan permintaan melalui backend aplikasi.
+- **Application Backend:** Express menangani data pesanan dan komunikasi dengan layanan AI.
+- **AI Service:** FastAPI menyediakan REST API untuk menghubungkan aplikasi dengan model AI.
+- **AI Provider:** Gemini API menghasilkan respons berdasarkan input dan instruksi yang diberikan.
+
+#### 6.2 Order Confirmation Generator
+
+Backend mengirimkan informasi pesanan terstruktur ke layanan AI. Gemini 3.1 Flash-Lite menyusun informasi tersebut menjadi kalimat konfirmasi yang ditampilkan kepada customer.
+
+Status pesanan tetap bersumber dari sistem dan tidak ditentukan oleh model AI.
+
+#### 6.3 Customer Service Chatbot
+
+Chatbot dirancang untuk menjawab pertanyaan dasar mengenai layanan, pemesanan, dan jadwal servis.
+
+Dataset intent digunakan sebagai dasar pengenalan maksud pertanyaan, sedangkan informasi layanan dan alur aplikasi menjadi referensi jawaban. Pertanyaan di luar cakupan diarahkan kepada Contact Person (CP).
+
+#### 6.4 Error Handling & Fallback
+
+Apabila layanan AI tidak tersedia atau mengalami kegagalan, sistem menyediakan respons alternatif:
+
+- Order Confirmation Generator menggunakan template konfirmasi statis.
+- Chatbot menggunakan jawaban alternatif yang telah disiapkan.
+
+Mekanisme fallback bertujuan menjaga alur aplikasi tetap dapat digunakan meskipun layanan AI mengalami kendala.
+
+**Implementation Status:** Eksperimen dan pemilihan model Order Confirmation Generator telah selesai. Pengembangan layanan FastAPI dan integrasi kedua fitur AI dengan backend aplikasi dilakukan pada tahap implementasi berikutnya.
 
 ## Yang perlu terpasang
 
