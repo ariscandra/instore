@@ -165,6 +165,7 @@ Kedua model berhasil menyelesaikan sembilan sampel setelah proses retry.
 | Average Total Tokens | 280.67 | 282.22 |
 
 Gemini 3.5 Flash-Lite menggunakan sedikit lebih sedikit token. Namun, model tersebut sempat mengalami HTTP 503 pada satu sampel dan berhasil diproses setelah retry.
+Detail eksperimen, preprocessing, dan hasil evaluasi dapat dilihat pada [AI Engineering Notebook](docs/active/data-science-stuff/AI_ENGINEERING_DATA_EKSPLORASI.ipynb).
 
 ### 5. Selected Model
 
