@@ -3,3 +3,8 @@ node_modules/
 dist/
 .codegraph/
 .serena/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]

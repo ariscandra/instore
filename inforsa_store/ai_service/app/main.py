@@ -150,8 +150,8 @@ def order_confirmation(
             generated_by_ai=True,
             model=GEMINI_MODEL,
         )
-    except Exception:
-        # Project contingency: the order must remain recorded even if AI is unavailable.
+    except Exception as exc:
+        print(f"[ORDER CONFIRMATION ERROR] {type(exc).__name__}: {exc}")
         return OrderConfirmationResponse(
             reply=order_confirmation_fallback(payload),
             generated_by_ai=False,
