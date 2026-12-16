@@ -26,8 +26,14 @@ const {
 } = require('./services/emailService');
 
 const app = express();
-if (process.env.TRUST_PROXY === 'true') {
+const TRUST_PROXY_SETTING = String(process.env.TRUST_PROXY ?? '').trim();
+if (TRUST_PROXY_SETTING === 'true' || (!TRUST_PROXY_SETTING && process.env.NODE_ENV === 'production')) {
   app.set('trust proxy', 1);
+} else if (TRUST_PROXY_SETTING === 'false') {
+  app.set('trust proxy', false);
+} else if (TRUST_PROXY_SETTING) {
+  const numericHops = Number(TRUST_PROXY_SETTING);
+  app.set('trust proxy', Number.isInteger(numericHops) && numericHops > 0 ? numericHops : TRUST_PROXY_SETTING);
 }
 const PORT = process.env.PORT || 5000;
 const isProduction = process.env.NODE_ENV === 'production';
@@ -50,7 +56,35 @@ app.use(
     crossOriginResourcePolicy: { policy: 'cross-origin' },
   }),
 );
-app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173' }));
+function parseAllowedOrigins() {
+  const raw = String(process.env.CORS_ORIGIN || process.env.FRONTEND_URL || 'http://localhost:5173');
+  const origins = raw
+    .split(',')
+    .map((item) => item.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  if (origins.includes('*')) return ['*'];
+  if (process.env.NODE_ENV !== 'production') {
+    origins.push('http://localhost:5173', 'http://127.0.0.1:5173');
+  }
+  return [...new Set(origins)];
+}
+
+const allowedCorsOrigins = parseAllowedOrigins();
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      if (allowedCorsOrigins.includes('*')) return callback(null, true);
+      const normalized = origin.replace(/\/+$/, '');
+      if (allowedCorsOrigins.includes(normalized)) return callback(null, true);
+      return callback(null, false);
+    },
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
+    optionsSuccessStatus: 204,
+  }),
+);
 app.use(express.json({ limit: '1mb' }));
 
 const UPLOAD_ROOT = path.join(__dirname, 'uploads');
@@ -676,6 +710,15 @@ function sendServerError(res, err, context = 'Server') {
   return res.status(500).json({
     error: 'Terjadi kesalahan pada server. Silakan coba lagi.',
   });
+}
+
+// Side-effect non-kritis (email) tidak boleh membuat request gagal atau unhandled rejection.
+function runInBackground(label, task) {
+  Promise.resolve()
+    .then(task)
+    .catch((err) => {
+      console.error(`[Background:${label}]`, err?.message || err);
+    });
 }
 
 function normalizeNama(value) {
@@ -2341,8 +2384,10 @@ app.post('/api/v1/pesanan', orderRateLimit, uploadDesain.single('file_desain'), 
             },
       );
 
-    if (detail) sendStaffOrderNotification(detail);
-    if (detail) sendTicketCreated(detail);
+    if (detail) {
+      runInBackground('sendStaffOrderNotification', () => sendStaffOrderNotification(detail));
+      runInBackground('sendTicketCreated', () => sendTicketCreated(detail));
+    }
   } catch (err) {
     if (begun) await client.query('ROLLBACK').catch(() => {});
     if (!keepUploaded) removeUploaded();
@@ -2743,30 +2788,30 @@ app.patch('/api/v1/pesanan/:kode', authMiddleware, async (req, res) => {
     res.json(sanitizeOrderForRole(detail, req.user.role));
 
     if (detail && status === 'Diproses' && isServis) {
-      if (jadwalKonfirmasi) sendStaffScheduleNotification(detail, jadwalKonfirmasi);
-      sendOrderConfirmed(detail);
+      if (jadwalKonfirmasi) {
+        runInBackground('sendStaffScheduleNotification', () =>
+          sendStaffScheduleNotification(detail, jadwalKonfirmasi),
+        );
+      }
+      runInBackground('sendOrderConfirmed', () => sendOrderConfirmed(detail));
     } else if (detail && status === 'Menunggu Pembayaran DP' && isKonveksi) {
-      getQrisSettings()
-        .catch((error) => {
+      runInBackground('sendOrderConfirmed', async () => {
+        const qris = await getQrisSettings().catch((error) => {
           console.error(
             '[EmailService]',
             'Gagal membaca pengaturan QRIS:',
             error?.message || error,
           );
           return {};
-        })
-        .then((qris) => sendOrderConfirmed(detail, { qris }))
-        .catch((error) =>
-          console.error(
-            '[EmailService]',
-            'Gagal mengirim email konfirmasi:',
-            error?.message || error,
-          ),
-        );
+        });
+        return sendOrderConfirmed(detail, { qris });
+      });
     } else if (detail && status === 'Selesai') {
-      sendOrderCompleted(detail);
+      runInBackground('sendOrderCompleted', () => sendOrderCompleted(detail));
     } else if (detail && status === 'Ditolak') {
-      sendOrderRejected(detail, { jenisPenolakan, catatanPenolakan });
+      runInBackground('sendOrderRejected', () =>
+        sendOrderRejected(detail, { jenisPenolakan, catatanPenolakan }),
+      );
     }
   } catch (err) {
     if (begun) await client.query('ROLLBACK').catch(() => {});
@@ -2933,7 +2978,9 @@ app.patch(
       }
 
       const detail = await getPesananByKode(kodePesanan);
-      if (aksi === 'verifikasi' && detail) sendDpVerified(detail);
+      if (aksi === 'verifikasi' && detail) {
+        runInBackground('sendDpVerified', () => sendDpVerified(detail));
+      }
       res.json(sanitizeOrderForRole(detail, req.user.role));
     } catch (err) {
       return sendServerError(res, err, 'API');
@@ -3341,6 +3388,14 @@ app.use((err, req, res, next) => {
   return res.status(500).json({
     message: 'Terjadi kesalahan pada server. Silakan coba beberapa saat lagi.',
   });
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[Process] unhandledRejection:', reason?.stack || reason?.message || reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[Process] uncaughtException:', err?.stack || err?.message || err);
 });
 
 if (require.main === module) {

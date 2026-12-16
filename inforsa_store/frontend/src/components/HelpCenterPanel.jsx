@@ -47,10 +47,16 @@ const markdownComponents = {
   ul: ({ children }) => <ul className="list-disc pl-4 mb-1.5 space-y-0.5">{children}</ul>,
   ol: ({ children }) => <ol className="list-decimal pl-4 mb-1.5 space-y-0.5">{children}</ol>,
   a: ({ children, href }) => (
-    <a href={href} className="underline" target="_blank" rel="noopener noreferrer">
+    <a
+      href={href}
+      className="break-all underline"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
       {children}
     </a>
   ),
+  pre: ({ children }) => <pre className="overflow-x-auto">{children}</pre>,
 };
 
 function nextMessageId(ref) {
@@ -169,12 +175,12 @@ export default function HelpCenterPanel({ className }) {
         >
           {messages.map((message) =>
             message.role === 'assistant' || message.role === 'bot' ? (
-              <div key={message.id} className="flex justify-start">
-                <div className="max-w-[85%]">
+              <div key={message.id} className="flex min-w-0 justify-start">
+                <div className="min-w-0 max-w-[85%]">
                   <p className="mb-1 text-[0.6875rem] font-medium uppercase tracking-wider text-quiet">
                     Asisten INFORSA Store
                   </p>
-                  <div className="break-words rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm leading-relaxed">
+                  <div className="min-w-0 overflow-x-auto break-words rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm leading-relaxed">
                     <ReactMarkdown components={markdownComponents}>{message.text}</ReactMarkdown>
                   </div>
                 </div>

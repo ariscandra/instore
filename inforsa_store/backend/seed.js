@@ -69,6 +69,7 @@ async function createSchema(client) {
   await client.query(`
     DROP TABLE IF EXISTS dokumentasi_testimoni CASCADE;
     DROP TABLE IF EXISTS ulasan_pelanggan CASCADE;
+    DROP TABLE IF EXISTS pengaturan_toko CASCADE;
     DROP TABLE IF EXISTS pesanan CASCADE;
     DROP TABLE IF EXISTS slot_jadwal CASCADE;
     DROP TABLE IF EXISTS admin CASCADE;

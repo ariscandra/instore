@@ -27,10 +27,16 @@ services:
         sync: false
       - key: DB_SSL
         value: "true"
+      - key: CORS_ORIGIN
+        value: https://inforsastore.onrender.com
       - key: FRONTEND_URL
         value: https://inforsastore.onrender.com
       - key: APP_URL
         value: https://inforsastore.onrender.com
+      - key: AI_PROVIDER
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false
       - key: SEED_DEFAULT_PASSWORD
         sync: false
       - key: WA_CONTACT

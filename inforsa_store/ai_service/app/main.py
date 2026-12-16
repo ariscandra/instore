@@ -1,3 +1,4 @@
+import hmac
 import os
 from fastapi import FastAPI, HTTPException, Header
 from dotenv import load_dotenv
@@ -16,9 +17,20 @@ app = FastAPI(
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite").strip()
-SERVICE_API_KEY = os.getenv("SERVICE_API_KEY", "").strip()
+SERVICE_API_KEY = (os.getenv("SERVICE_API_KEY") or os.getenv("INTERNAL_API_KEY") or "").strip()
+try:
+    GEMINI_TIMEOUT_MS = max(1000, int(os.getenv("GEMINI_TIMEOUT_MS", "15000")))
+except ValueError:
+    GEMINI_TIMEOUT_MS = 15000
 
-client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+client = (
+    genai.Client(
+        api_key=GEMINI_API_KEY,
+        http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
+    )
+    if GEMINI_API_KEY
+    else None
+)
 
 ORDER_SYSTEM_PROMPT = """
 Kamu adalah asisten konfirmasi pesanan INFORSA STORE.
@@ -37,13 +49,19 @@ Aturan:
 """.strip()
 
 
-def check_service_key(authorization: str | None):
-    # Optional internal service protection. Configure SERVICE_API_KEY on both sides
-    # if the team decides to enable it.
+def check_service_key(
+    authorization: str | None,
+    internal_api_key: str | None = None,
+):
+    # Optional internal service protection. Configure SERVICE_API_KEY (or
+    # INTERNAL_API_KEY) on FastAPI and CUSTOM_AI_API_KEY on Express with the
+    # same value. Left open when empty for local development.
     if not SERVICE_API_KEY:
         return
-    expected = f"Bearer {SERVICE_API_KEY}"
-    if authorization != expected:
+    expected_bearer = f"Bearer {SERVICE_API_KEY}"
+    bearer_ok = bool(authorization) and hmac.compare_digest(authorization, expected_bearer)
+    header_ok = bool(internal_api_key) and hmac.compare_digest(internal_api_key, SERVICE_API_KEY)
+    if not (bearer_ok or header_ok):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 
@@ -99,9 +117,13 @@ def health():
 
 
 @app.post("/predict", response_model=ChatResponse)
-def predict(payload: ChatRequest, authorization: str | None = Header(default=None)):
+def predict(
+    payload: ChatRequest,
+    authorization: str | None = Header(default=None),
+    x_internal_api_key: str | None = Header(default=None),
+):
     """Compatible with the existing Express callCustomModelAdapter contract."""
-    check_service_key(authorization)
+    check_service_key(authorization, x_internal_api_key)
 
     history_text = "\n".join(
         f"{item.role}: {item.text}" for item in payload.history
@@ -133,8 +155,9 @@ def predict(payload: ChatRequest, authorization: str | None = Header(default=Non
 def order_confirmation(
     payload: OrderConfirmationRequest,
     authorization: str | None = Header(default=None),
+    x_internal_api_key: str | None = Header(default=None),
 ):
-    check_service_key(authorization)
+    check_service_key(authorization, x_internal_api_key)
 
     try:
         prompt = (
@@ -151,7 +174,7 @@ def order_confirmation(
             model=GEMINI_MODEL,
         )
     except Exception as exc:
-        print(f"[ORDER CONFIRMATION ERROR] {type(exc).__name__}: {exc}")
+        print(f"[ORDER CONFIRMATION ERROR] {type(exc).__name__}")
         return OrderConfirmationResponse(
             reply=order_confirmation_fallback(payload),
             generated_by_ai=False,
