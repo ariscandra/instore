@@ -1,0 +1,56 @@
+# Blueprint for https://github.com/ariscandra/instore
+# Static site and API are separate services. Postgres stays on Neon.
+
+services:
+  - type: web
+    name: inforsastore-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: deploy/inforsastore
+    rootDir: inforsa_store/backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 8h
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: FRONTEND_URL
+        value: https://inforsastore.onrender.com
+      - key: APP_URL
+        value: https://inforsastore.onrender.com
+      - key: SEED_DEFAULT_PASSWORD
+        sync: false
+      - key: WA_CONTACT
+        sync: false
+      - key: WA_DISPLAY
+        sync: false
+
+  - type: web
+    name: inforsastore
+    runtime: static
+    branch: deploy/inforsastore
+    rootDir: inforsa_store/frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_URL
+        value: https://inforsastore-api.onrender.com/api/v1
+    routes:
+      - type: rewrite
+        source: "/*"
+        destination: /index.html
