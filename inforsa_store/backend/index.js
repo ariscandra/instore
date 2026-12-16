@@ -8,6 +8,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const fs = require('fs');
+const os = require('os');
 const crypto = require('crypto');
 const pool = require('./db');
 
@@ -87,7 +88,10 @@ app.use(
 );
 app.use(express.json({ limit: '1mb' }));
 
-const UPLOAD_ROOT = path.join(__dirname, 'uploads');
+// Vercel Functions mount the deployment dir read-only; write runtime uploads to /tmp there.
+const UPLOAD_ROOT = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'inforsa-uploads')
+  : path.join(__dirname, 'uploads');
 const UPLOAD_DESAIN_DIR = path.join(UPLOAD_ROOT, 'desain');
 const UPLOAD_TESTIMONI_DIR = path.join(UPLOAD_ROOT, 'testimoni');
 const UPLOAD_QRIS_DIR = path.join(UPLOAD_ROOT, 'qris');
@@ -234,6 +238,36 @@ const uploadRevisi = multer({
     }
     return cb(null, true);
   },
+});
+
+const PUBLIC_UPLOAD_DIRS = new Map([
+  ['qris', UPLOAD_QRIS_DIR],
+  ['testimoni', UPLOAD_TESTIMONI_DIR],
+]);
+
+app.get('/uploads/:folder/:file', (req, res, next) => {
+  const folder = String(req.params.folder || '').trim();
+  const baseDir = PUBLIC_UPLOAD_DIRS.get(folder);
+  if (!baseDir) return next();
+
+  const fileName = String(req.params.file || '');
+  if (folder === 'qris' && fileName === 'qris-placeholder.svg') {
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.send(QRIS_PLACEHOLDER_SVG);
+  }
+  if (!/^[a-zA-Z0-9._-]+$/.test(fileName) || path.basename(fileName) !== fileName) {
+    return sendError(res, 404, 'File tidak ditemukan.');
+  }
+  const resolvedPath = path.resolve(baseDir, fileName);
+  if (!resolvedPath.startsWith(`${path.resolve(baseDir)}${path.sep}`)) {
+    return sendError(res, 404, 'File tidak ditemukan.');
+  }
+  return res.sendFile(resolvedPath, (err) => {
+    if (err && !res.headersSent) {
+      return sendError(res, 404, 'File tidak ditemukan.');
+    }
+  });
 });
 
 app.use('/uploads/qris', express.static(UPLOAD_QRIS_DIR));
