@@ -206,9 +206,20 @@ function buildAiServiceUrl(pathname) {
 
 function buildCustomAiHeaders() {
   const headers = { 'Content-Type': 'application/json' };
-  const apiKey = process.env.CUSTOM_AI_API_KEY?.trim();
-  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  const apiKey = (process.env.CUSTOM_AI_API_KEY || process.env.SERVICE_API_KEY)?.trim();
+  if (apiKey) {
+    headers.Authorization = `Bearer ${apiKey}`;
+    headers['X-Internal-API-Key'] = apiKey;
+  }
   return headers;
+}
+
+async function readJsonSafe(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
 }
 
 async function callCustomModelAdapter({ message, history, systemPrompt, signal }) {
@@ -246,7 +257,10 @@ async function callCustomModelAdapter({ message, history, systemPrompt, signal }
     throw error;
   }
 
-  const data = await response.json();
+  const data = await readJsonSafe(response);
+  if (!data || typeof data !== 'object') {
+    throw new Error('Custom AI mengembalikan respons bukan JSON.');
+  }
   const reply = normalizeText(data?.reply || data?.response || data?.message);
   if (!reply) throw new Error('Custom AI tidak mengembalikan balasan.');
   return reply;
@@ -292,7 +306,11 @@ async function generateOrderConfirmation(input = {}) {
       return null;
     }
 
-    const data = await response.json();
+    const data = await readJsonSafe(response);
+    if (!data || typeof data !== 'object') {
+      console.error('[OrderConfirmationAI] fallback: respons bukan JSON');
+      return null;
+    }
     const reply = normalizeText(data?.reply).slice(0, 600);
     if (!reply) return null;
 

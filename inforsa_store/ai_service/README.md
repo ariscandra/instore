@@ -8,7 +8,7 @@ FastAPI service untuk:
 ## Menjalankan (Windows PowerShell)
 
 ```powershell
-cd inforsa_ai_service
+cd inforsa_store/ai_service
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -18,8 +18,10 @@ Copy-Item .env.example .env
 Isi `GEMINI_API_KEY` di `.env`, lalu jalankan:
 
 ```powershell
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
+
+Untuk produksi, bind ke `0.0.0.0` di belakang reverse proxy dan isi `SERVICE_API_KEY` di FastAPI serta `CUSTOM_AI_API_KEY` dengan nilai sama di backend Express.
 
 Dokumentasi endpoint tersedia di `http://127.0.0.1:8000/docs`.
 
@@ -71,7 +73,7 @@ Jika pemanggilan model gagal, endpoint Order Confirmation mengembalikan template
 
 ## Catatan integrasi
 
-- Express chatbot dapat diarahkan ke `http://localhost:8000/predict` melalui `CUSTOM_AI_URL`.
-- Untuk Order Confirmation, Express perlu memanggil `POST http://localhost:8000/order-confirmation` dengan data pesanan terstruktur.
+- Express chatbot dapat diarahkan ke `http://127.0.0.1:8000/predict` melalui `CUSTOM_AI_URL`.
+- Order Confirmation dipanggil Express ke `POST ${AI_SERVICE_BASE_URL}/order-confirmation` dengan data pesanan terstruktur.
 - Jangan mengirim API key Gemini dari frontend. Simpan hanya di `.env` FastAPI.
 - Endpoint ini belum di-deploy; alamat localhost hanya untuk pengujian lokal.

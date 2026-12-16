@@ -8,3 +8,7 @@ inforsa_store/backend/uploads/
 inforsa_store/backend/data/pesanan.csv
 inforsa_store/ai_service/.env
 inforsa_store/ai_service/.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
