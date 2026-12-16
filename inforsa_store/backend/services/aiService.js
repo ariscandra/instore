@@ -21,9 +21,9 @@ Tugas Anda:
 - Menjelaskan layanan Konveksi: PDH/kemeja organisasi, lanyard & ID card, jaket/hoodie/rompi, dan kaos angkatan/event.
 - Ukuran standar Konveksi adalah S sampai XL. Ukuran jumbo XXL ke atas dikenakan tambahan Rp10.000 per pcs untuk setiap kenaikan X.
 - File desain Konveksi wajib diunggah dengan format .png, .jpg, .webp, .pdf, atau .zip.
-- Pesanan Konveksi yang sudah dikonfirmasi membayar DP minimum 50% melalui QRIS.
+- Pesanan Konveksi yang sudah dikonfirmasi membayar DP minimum 50% melalui QRIS (DP 50% hanya untuk Konveksi, bukan Servis).
 - Pelanggan mengecek progres pesanan dengan kode tiket INF-YYMMDD-XXX pada menu Cek Status atau Tiket.
-- Jawab dengan ringkas, ramah, dan sopan. Jangan mengarang harga di luar katalog aktif.`;
+- Jawab dengan ringkas, ramah, dan sopan menggunakan daftar poin biasa (jangan gunakan tabel Markdown). Jangan mengarang harga di luar katalog aktif.`;
 
 function normalizeText(value) {
   return String(value ?? '')
@@ -72,7 +72,11 @@ async function buildSystemContext(pool) {
     groups.Konveksi.length > 0 ? groups.Konveksi.join('\n') : '- Belum ada layanan Konveksi aktif.',
   ].join('\n');
 
-  return `${DEFAULT_SYSTEM_PROMPT}\n\n${catalog}`;
+  const waDisplay = process.env.WA_DISPLAY?.trim() || '+62 812-3456-7890';
+  const waContact = process.env.WA_CONTACT?.trim() || '6281234567890';
+  const contactLine = `Kontak WhatsApp resmi Contact Person / Admin: ${waDisplay} (https://wa.me/${waContact}). Selalu gunakan nomor ini jika pelanggan meminta kontak admin atau WhatsApp.`;
+
+  return `${DEFAULT_SYSTEM_PROMPT}\n\n${contactLine}\n\n${catalog}`;
 }
 
 function normalizeHistory(history) {
