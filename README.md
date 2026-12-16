@@ -310,8 +310,3 @@ VITE_API_URL=http://localhost:5000/api/v1
 
 Dikembangkan oleh **Tim Capstone A26-CS251** pada program **ASAH 2026** bekerja sama dengan **INFORSA Universitas Mulawarman**.
 
-<div align="center">
-  <a href="https://github.com/ariscandra/instore/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=ariscandra/instore" alt="Kontributor INFORSA STORE" />
-  </a>
-</div>
