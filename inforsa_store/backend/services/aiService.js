@@ -338,7 +338,7 @@ async function callGroqAdapter({ message, history, systemPrompt }) {
     throw error;
   }
 
-  const model = process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile';
+  const model = process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-20b';
   const messages = [
     { role: 'system', content: normalizeText(systemPrompt) || DEFAULT_SYSTEM_PROMPT },
     ...normalizeHistory(history).map((item) => ({
