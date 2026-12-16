@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
 import { Send } from 'lucide-react';
 import api, { getApiError } from '../api';
 import { cn } from '../lib/utils';
@@ -38,6 +39,18 @@ const WELCOME_MESSAGE = {
   id: 'welcome',
   role: 'bot',
   text: 'Halo! Saya Asisten INFORSA Store. Pilih pertanyaan di kiri atau tulis pertanyaanmu di bawah, ya.',
+};
+
+const markdownComponents = {
+  p: ({ children }) => <p className="mb-1.5 last:mb-0">{children}</p>,
+  strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+  ul: ({ children }) => <ul className="list-disc pl-4 mb-1.5 space-y-0.5">{children}</ul>,
+  ol: ({ children }) => <ol className="list-decimal pl-4 mb-1.5 space-y-0.5">{children}</ol>,
+  a: ({ children, href }) => (
+    <a href={href} className="underline" target="_blank" rel="noopener noreferrer">
+      {children}
+    </a>
+  ),
 };
 
 function nextMessageId(ref) {
@@ -155,22 +168,22 @@ export default function HelpCenterPanel({ className }) {
           aria-label="Riwayat percakapan"
         >
           {messages.map((message) =>
-            message.role === 'user' ? (
-              <div key={message.id} className="flex justify-end">
-                <p className="max-w-[85%] whitespace-pre-line break-words rounded-xl border border-hairline bg-backing px-3.5 py-2.5 text-sm leading-relaxed">
-                  {message.text}
-                </p>
-              </div>
-            ) : (
+            message.role === 'assistant' || message.role === 'bot' ? (
               <div key={message.id} className="flex justify-start">
                 <div className="max-w-[85%]">
                   <p className="mb-1 text-[0.6875rem] font-medium uppercase tracking-wider text-quiet">
                     Asisten INFORSA Store
                   </p>
-                  <p className="whitespace-pre-line break-words rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm leading-relaxed">
-                    {message.text}
-                  </p>
+                  <div className="break-words rounded-xl border border-hairline bg-canvas px-3.5 py-2.5 text-sm leading-relaxed">
+                    <ReactMarkdown components={markdownComponents}>{message.text}</ReactMarkdown>
+                  </div>
                 </div>
+              </div>
+            ) : (
+              <div key={message.id} className="flex justify-end">
+                <p className="max-w-[85%] whitespace-pre-line break-words rounded-xl border border-hairline bg-backing px-3.5 py-2.5 text-sm leading-relaxed">
+                  {message.text}
+                </p>
               </div>
             ),
           )}

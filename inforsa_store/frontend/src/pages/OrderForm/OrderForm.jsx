@@ -508,7 +508,9 @@ export default function OrderForm({ route, navigate }) {
         });
       }
 
-      navigate(`/tiket?kode=${encodeURIComponent(response.data.kode_pesanan)}`);
+      const createdKode = String(response.data?.kode_pesanan || '').trim().toUpperCase();
+      const nextParams = new URLSearchParams({ kode: createdKode });
+      navigate(`/tiket?${nextParams.toString()}`);
     } catch (error) {
       setServerError(getApiError(error, 'Pesanan gagal dikirim.'));
     } finally {

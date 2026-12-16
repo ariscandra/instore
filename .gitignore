@@ -3,7 +3,8 @@ node_modules/
 dist/
 .codegraph/
 .serena/
-
 docs/
-
-docs/
+inforsa_store/backend/uploads/
+inforsa_store/backend/data/pesanan.csv
+inforsa_store/ai_service/.env
+inforsa_store/ai_service/.venv/

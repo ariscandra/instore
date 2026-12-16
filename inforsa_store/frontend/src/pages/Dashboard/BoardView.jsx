@@ -459,7 +459,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
       setConfirmError('Isi estimasi lama pengerjaan minimal 1 hari.');
       return;
     }
-    if (!isServis) {
+    if (!isServis && role === 'admin') {
       const hargaValue = Number(harga);
       if (!harga || !Number.isFinite(hargaValue) || hargaValue < 0) {
         setConfirmError('Isi harga final 0 atau lebih.');
@@ -477,7 +477,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
         catatan_konfirmasi: confirmCatatan.trim() || undefined,
       };
       if (isServis) payload.jadwal_konfirmasi = jadwal;
-      else payload.harga_final_rp = Number(harga);
+      else if (role === 'admin') payload.harga_final_rp = Number(harga);
 
       const response = await api.patch(
         `/pesanan/${encodeURIComponent(confirmTarget.kode_pesanan)}`,
@@ -751,7 +751,49 @@ export default function BoardView({ scope, title, showMoney = false, role = null
   }, [visibleOrders, activeColumns]);
 
   const detailRincian = detailTarget ? parseDetailUkuran(detailTarget.detail_ukuran) : [];
-  const detailDesign = detailTarget ? getAssetUrl(detailTarget.file_desain) : '';
+  const detailDesignPath = detailTarget?.file_desain || '';
+  const detailProofPath = detailTarget?.bukti_dp_url || '';
+  const detailAssetKey = `${detailDesignPath}|${detailProofPath}`;
+  const [detailAssets, setDetailAssets] = useState({ key: '', designUrl: '', proofUrl: '' });
+  const activeDetailAssets =
+    detailAssets.key === detailAssetKey ? detailAssets : { designUrl: '', proofUrl: '' };
+
+  useEffect(() => {
+    let alive = true;
+    const createdUrls = [];
+
+    async function fetchProtectedBlob(assetPath) {
+      if (!assetPath) return '';
+      try {
+        const res = await api.get(getAssetUrl(assetPath), { responseType: 'blob' });
+        const objectUrl = URL.createObjectURL(res.data);
+        createdUrls.push(objectUrl);
+        return objectUrl;
+      } catch {
+        return '';
+      }
+    }
+
+    if (!detailDesignPath && !detailProofPath) {
+      return undefined;
+    }
+
+    Promise.all([
+      fetchProtectedBlob(detailDesignPath),
+      fetchProtectedBlob(detailProofPath),
+    ]).then(([designUrl, proofUrl]) => {
+      if (!alive) {
+        createdUrls.forEach((url) => URL.revokeObjectURL(url));
+        return;
+      }
+      setDetailAssets({ key: detailAssetKey, designUrl, proofUrl });
+    });
+
+    return () => {
+      alive = false;
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [detailAssetKey, detailDesignPath, detailProofPath]);
 
   return (
     <div>
@@ -1160,16 +1202,20 @@ export default function BoardView({ scope, title, showMoney = false, role = null
                     ) : null}
                   </>
                 ) : null}
-                {detailDesign ? (
+                {detailDesignPath ? (
                   <DetailRow label="File Desain">
-                    <a
-                      href={detailDesign}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-medium underline underline-offset-4"
-                    >
-                      Lihat / Unduh Desain
-                    </a>
+                    {activeDetailAssets.designUrl ? (
+                      <a
+                        href={activeDetailAssets.designUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium underline underline-offset-4"
+                      >
+                        Lihat / Unduh Desain
+                      </a>
+                    ) : (
+                      <span className="text-muted">Memuat file desain...</span>
+                    )}
                   </DetailRow>
                 ) : null}
                 {showMoney &&
@@ -1196,21 +1242,25 @@ export default function BoardView({ scope, title, showMoney = false, role = null
                           Ditransfer {formatRupiah(detailTarget.jumlah_dibayar)} · menunggu
                           verifikasi Admin.
                         </p>
-                        <a
-                          href={getAssetUrl(detailTarget.bukti_dp_url)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="block overflow-hidden rounded-xl border border-hairline bg-canvas"
-                        >
-                          <img
-                            className="h-auto w-full object-contain"
-                            src={getAssetUrl(detailTarget.bukti_dp_url)}
-                            alt={`Bukti pembayaran DP ${detailTarget.kode_pesanan}`}
-                            width={960}
-                            height={720}
-                            loading="lazy"
-                          />
-                        </a>
+                        {activeDetailAssets.proofUrl ? (
+                          <a
+                            href={activeDetailAssets.proofUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block overflow-hidden rounded-xl border border-hairline bg-canvas"
+                          >
+                            <img
+                              className="h-auto w-full object-contain"
+                              src={activeDetailAssets.proofUrl}
+                              alt={`Bukti pembayaran DP ${detailTarget.kode_pesanan}`}
+                              width={960}
+                              height={720}
+                              loading="lazy"
+                            />
+                          </a>
+                        ) : (
+                          <p className="text-xs text-muted">Memuat bukti pembayaran...</p>
+                        )}
                         {detailTarget.catatan_pembayaran ? (
                           <p className="text-[0.8125rem] leading-relaxed text-quiet">
                             Catatan pelanggan: {detailTarget.catatan_pembayaran}
@@ -1399,6 +1449,8 @@ export default function BoardView({ scope, title, showMoney = false, role = null
                   min={0}
                   step={1}
                   inputMode="numeric"
+                  readOnly={role !== 'admin'}
+                  disabled={role !== 'admin'}
                   value={confirmHarga}
                   onChange={(event) => {
                     setConfirmHarga(event.target.value.replace(/[^\d]/g, ''));
@@ -1409,6 +1461,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
                   DP 50% dihitung otomatis:{' '}
                   {formatRupiah(Math.ceil((Number(confirmHarga) || 0) * 0.5))}. Harga awal{' '}
                   {formatRupiah(confirmTarget?.total_harga_rp)}.
+                  {role !== 'admin' ? ' Harga final hanya dapat diubah oleh Admin.' : ''}
                 </p>
               </div>
             ) : null}

@@ -12,7 +12,7 @@ import {
   Smartphone,
   Upload,
 } from 'lucide-react';
-import api, { getApiError, getAssetUrl } from '../../api';
+import api, { getApiError, getAssetUrl, parseTicketLookupInput } from '../../api';
 import { formatJam, formatRupiah, formatTanggalRingkas, parseDetailUkuran } from '../../format';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -192,7 +192,9 @@ function QrisPaymentCard({ pesanan, qrisSettings, onRefresh }) {
       await api.post(
         `/pesanan/${encodeURIComponent(pesanan.kode_pesanan)}/pembayaran`,
         formData,
-        { headers: { 'Content-Type': 'multipart/form-data' } },
+        {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        },
       );
       await onRefresh?.();
     } catch (requestError) {
@@ -449,7 +451,9 @@ function RejectedOrderCard({ pesanan, qrisSettings, onUpdated }) {
       const response = await api.patch(
         `/pesanan/${encodeURIComponent(pesanan.kode_pesanan)}/resubmit`,
         formData,
-        { headers: { 'Content-Type': 'multipart/form-data' } },
+        {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        },
       );
       onUpdated?.(response.data);
     } catch (requestError) {
@@ -1081,7 +1085,8 @@ export default function Tiket({ route, navigate, mode = 'ticket' }) {
   }, [needsQris]);
 
   async function fetchOrder(targetCode) {
-    const normalized = String(targetCode ?? '').trim().toUpperCase();
+    const parsed = parseTicketLookupInput(targetCode);
+    const normalized = parsed.kode;
     if (!normalized) {
       setError('Masukkan kode pesanan terlebih dahulu.');
       return;
@@ -1166,7 +1171,7 @@ export default function Tiket({ route, navigate, mode = 'ticket' }) {
             {isLookup ? (
               <>
                 <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted">
-                  Masukkan kode tiket yang tertera pada bukti pesanan Anda.
+                  Masukkan kode tiket yang tertera pada email pesanan Anda.
                 </p>
                 <form onSubmit={handleSubmit} className="mt-4 grid gap-3" noValidate>
                   <div>
@@ -1181,7 +1186,8 @@ export default function Tiket({ route, navigate, mode = 'ticket' }) {
                       placeholder="Masukkan kode tiket, mis. INF-261209-001"
                       value={code}
                       onChange={(event) => {
-                        setCode(event.target.value.toUpperCase());
+                        const parsed = parseTicketLookupInput(event.target.value);
+                        setCode(parsed.kode);
                         if (error) setError('');
                       }}
                       aria-invalid={Boolean(error)}

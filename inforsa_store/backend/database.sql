@@ -60,7 +60,7 @@ ALTER TABLE admin ADD COLUMN IF NOT EXISTS nama VARCHAR(80);
 
 CREATE TABLE IF NOT EXISTS pesanan (
   id_pesanan BIGSERIAL PRIMARY KEY,
-  kode_pesanan VARCHAR(20) NOT NULL UNIQUE,
+  kode_pesanan VARCHAR(32) NOT NULL UNIQUE,
   tanggal_pesan DATE NOT NULL DEFAULT CURRENT_DATE,
   nama_customer VARCHAR(60) NOT NULL,
   no_telepon VARCHAR(20) NOT NULL,
@@ -96,6 +96,7 @@ CREATE TABLE IF NOT EXISTS pesanan (
   jenis_penolakan VARCHAR(30) DEFAULT NULL,
   catatan_penolakan TEXT DEFAULT NULL,
   file_revisi TEXT,
+  akses_token TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT chk_pesanan_jalur CHECK (
     (id_slot IS NULL OR perangkat IS NOT NULL)
@@ -122,6 +123,7 @@ ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS bahan VARCHAR(40);
 ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS jenis_penolakan VARCHAR(30) DEFAULT NULL;
 ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS catatan_penolakan TEXT DEFAULT NULL;
 ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS file_revisi TEXT;
+ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS akses_token TEXT;
 
 ALTER TABLE pesanan DROP CONSTRAINT IF EXISTS pesanan_status_check;
 ALTER TABLE pesanan ALTER COLUMN status TYPE VARCHAR(30);
@@ -155,7 +157,7 @@ CREATE INDEX IF NOT EXISTS idx_slot_tanggal ON slot_jadwal (tanggal, jam_mulai);
 -- Dokumentasi testimoni (foto hasil pengerjaan) dan ulasan pelanggan.
 CREATE TABLE IF NOT EXISTS dokumentasi_testimoni (
   id SERIAL PRIMARY KEY,
-  kode_pesanan VARCHAR(24),
+  kode_pesanan VARCHAR(32),
   judul VARCHAR(120) NOT NULL,
   bidang VARCHAR(20) NOT NULL CHECK (bidang IN ('Servis', 'Konveksi')),
   kutipan TEXT NOT NULL,
@@ -168,7 +170,7 @@ CREATE TABLE IF NOT EXISTS dokumentasi_testimoni (
 
 CREATE TABLE IF NOT EXISTS ulasan_pelanggan (
   id SERIAL PRIMARY KEY,
-  kode_pesanan VARCHAR(24),
+  kode_pesanan VARCHAR(32),
   nama_pelanggan VARCHAR(80) NOT NULL,
   layanan VARCHAR(120) NOT NULL,
   isi_ulasan TEXT NOT NULL,

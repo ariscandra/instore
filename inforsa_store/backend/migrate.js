@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const pool = require('./db');
 const { seedTestimoniDefaults } = require('./testimoniDefaults');
@@ -70,6 +71,19 @@ async function main() {
     );
     await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS catatan_penolakan TEXT DEFAULT NULL');
     await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS file_revisi TEXT');
+    await client.query('ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS akses_token TEXT');
+    await client.query('ALTER TABLE pesanan ALTER COLUMN kode_pesanan TYPE VARCHAR(32)');
+
+    const missingTokensRes = await client.query(
+      'SELECT id_pesanan FROM pesanan WHERE akses_token IS NULL',
+    );
+    for (const row of missingTokensRes.rows) {
+      const token = crypto.randomBytes(24).toString('base64url');
+      await client.query('UPDATE pesanan SET akses_token = $1 WHERE id_pesanan = $2', [
+        token,
+        row.id_pesanan,
+      ]);
+    }
 
     await client.query(`ALTER TABLE pesanan DROP CONSTRAINT IF EXISTS pesanan_status_check`);
     await client.query('ALTER TABLE pesanan ALTER COLUMN status TYPE VARCHAR(30)');
@@ -147,7 +161,7 @@ async function main() {
     await client.query(`
       CREATE TABLE IF NOT EXISTS dokumentasi_testimoni (
         id SERIAL PRIMARY KEY,
-        kode_pesanan VARCHAR(24),
+        kode_pesanan VARCHAR(32),
         judul VARCHAR(120) NOT NULL,
         bidang VARCHAR(20) NOT NULL CHECK (bidang IN ('Servis', 'Konveksi')),
         kutipan TEXT NOT NULL,
@@ -161,7 +175,7 @@ async function main() {
     await client.query(`
       CREATE TABLE IF NOT EXISTS ulasan_pelanggan (
         id SERIAL PRIMARY KEY,
-        kode_pesanan VARCHAR(24),
+        kode_pesanan VARCHAR(32),
         nama_pelanggan VARCHAR(80) NOT NULL,
         layanan VARCHAR(120) NOT NULL,
         isi_ulasan TEXT NOT NULL,
@@ -173,7 +187,10 @@ async function main() {
 
     // Kolom moderasi untuk database lama. Baris lama dianggap sudah tayang.
     await client.query(
-      'ALTER TABLE dokumentasi_testimoni ADD COLUMN IF NOT EXISTS kode_pesanan VARCHAR(24)',
+      'ALTER TABLE dokumentasi_testimoni ADD COLUMN IF NOT EXISTS kode_pesanan VARCHAR(32)',
+    );
+    await client.query(
+      'ALTER TABLE dokumentasi_testimoni ALTER COLUMN kode_pesanan TYPE VARCHAR(32)',
     );
     await client.query(
       "ALTER TABLE dokumentasi_testimoni ADD COLUMN IF NOT EXISTS dibuat_oleh VARCHAR(20) NOT NULL DEFAULT 'admin'",
@@ -185,8 +202,9 @@ async function main() {
       "ALTER TABLE dokumentasi_testimoni ALTER COLUMN status SET DEFAULT 'pending'",
     );
     await client.query(
-      'ALTER TABLE ulasan_pelanggan ADD COLUMN IF NOT EXISTS kode_pesanan VARCHAR(24)',
+      'ALTER TABLE ulasan_pelanggan ADD COLUMN IF NOT EXISTS kode_pesanan VARCHAR(32)',
     );
+    await client.query('ALTER TABLE ulasan_pelanggan ALTER COLUMN kode_pesanan TYPE VARCHAR(32)');
     await client.query(
       "ALTER TABLE ulasan_pelanggan ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'approved'",
     );
@@ -287,10 +305,27 @@ async function main() {
     }
     const teknisiId = teknisiRes.rows[0].id_teknisi;
 
+    const envDefaultPassword = String(process.env.SEED_DEFAULT_PASSWORD || '').trim();
+
     const accounts = [
-      { username: 'admin', password: 'admin123', role: 'admin', id_teknisi: null },
-      { username: 'teknisi1', password: 'teknisi123', role: 'teknisi', id_teknisi: teknisiId },
-      { username: 'konveksi1', password: 'konveksi123', role: 'konveksi', id_teknisi: null },
+      {
+        username: 'admin',
+        password: envDefaultPassword || 'admin123',
+        role: 'admin',
+        id_teknisi: null,
+      },
+      {
+        username: 'teknisi1',
+        password: envDefaultPassword || 'teknisi123',
+        role: 'teknisi',
+        id_teknisi: teknisiId,
+      },
+      {
+        username: 'konveksi1',
+        password: envDefaultPassword || 'konveksi123',
+        role: 'konveksi',
+        id_teknisi: null,
+      },
     ];
 
     for (const account of accounts) {
@@ -298,19 +333,15 @@ async function main() {
       await client.query(
         `INSERT INTO admin (username, password_hash, role, id_teknisi)
          VALUES ($1, $2, $3, $4)
-         ON CONFLICT (username) DO UPDATE SET
-           password_hash = EXCLUDED.password_hash,
-           role = EXCLUDED.role,
-           id_teknisi = EXCLUDED.id_teknisi`,
+         ON CONFLICT (username) DO NOTHING`,
         [account.username, passwordHash, account.role, account.id_teknisi],
       );
     }
 
     await client.query('COMMIT');
     console.log(
-      'Migrasi selesai: role staf, akun demo, kolom pesanan, dan katalog konveksi siap.',
+      'Migrasi selesai: role staf, kolom pesanan (termasuk akses_token), dan katalog konveksi siap.',
     );
-    console.log('Akun staf: admin/admin123 · teknisi1/teknisi123 · konveksi1/konveksi123');
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('Migrasi gagal:', error.message);

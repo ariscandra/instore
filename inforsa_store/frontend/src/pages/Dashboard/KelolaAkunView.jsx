@@ -125,8 +125,8 @@ export default function KelolaAkunView({ navigate }) {
       setFormError('Username 3-40 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
       return;
     }
-    if (password.length < 6) {
-      setFormError('Password minimal 6 karakter.');
+    if (password.length < 10) {
+      setFormError('Password minimal 10 karakter.');
       return;
     }
 
@@ -152,8 +152,8 @@ export default function KelolaAkunView({ navigate }) {
   async function submitReset(event) {
     event.preventDefault();
     if (!resetTarget || resetting) return;
-    if (resetPassword.length < 6) {
-      setResetError('Password minimal 6 karakter.');
+    if (resetPassword.length < 10) {
+      setResetError('Password minimal 10 karakter.');
       return;
     }
 
@@ -285,7 +285,7 @@ export default function KelolaAkunView({ navigate }) {
               type="password"
               maxLength={100}
               autoComplete="new-password"
-              placeholder="Minimal 6 karakter"
+              placeholder="Minimal 10 karakter"
               value={form.password}
               onChange={(event) =>
                 setForm((current) => ({ ...current, password: event.target.value }))
@@ -422,7 +422,7 @@ export default function KelolaAkunView({ navigate }) {
                 type="password"
                 maxLength={100}
                 autoComplete="new-password"
-                placeholder="Minimal 6 karakter"
+                placeholder="Minimal 10 karakter"
                 value={resetPassword}
                 onChange={(event) => {
                   setResetPassword(event.target.value);

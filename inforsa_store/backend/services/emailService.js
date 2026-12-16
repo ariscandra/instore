@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { generateOrderConfirmation } = require('./aiService');
 
 let nodemailer = null;
 try {
@@ -133,7 +134,8 @@ function formatRupiah(value) {
 
 function ticketUrl(kodePesanan) {
   const appUrl = String(process.env.APP_URL || 'http://localhost:5173').replace(/\/+$/, '');
-  return `${appUrl}/tiket?kode=${encodeURIComponent(kodePesanan)}`;
+  const params = new URLSearchParams({ kode: String(kodePesanan || '') });
+  return `${appUrl}/tiket?${params.toString()}`;
 }
 
 function parseSizes(value) {
@@ -349,6 +351,16 @@ function baseOrderRows(order) {
   return rows;
 }
 
+async function resolveConfirmationIntro(order, fallbackStatus, fallbackIntro) {
+  const ai = await generateOrderConfirmation({
+    kode_pesanan: order.kode_pesanan,
+    nama_customer: order.nama_customer,
+    nama_layanan: serviceSummary(order),
+    status: order.status || fallbackStatus,
+  });
+  return ai?.reply || fallbackIntro;
+}
+
 async function sendTicketCreated(order) {
   if (!order?.email_pelanggan) return { ok: false, error: 'Email pelanggan kosong.' };
 
@@ -359,7 +371,11 @@ async function sendTicketCreated(order) {
   ];
   const link = ticketUrl(order.kode_pesanan);
   const title = `Tiket ${order.kode_pesanan} berhasil dibuat`;
-  const intro = 'Terima kasih, pesanan Anda sudah kami terima dan sedang menunggu konfirmasi staf.';
+  const intro = await resolveConfirmationIntro(
+    order,
+    'Menunggu Konfirmasi',
+    'Terima kasih, pesanan Anda sudah kami terima dan sedang menunggu konfirmasi staf.',
+  );
   const paragraphs = [
     'Simpan kode tiket ini. Gunakan halaman pelacakan untuk melihat status pesanan, jadwal, estimasi pengerjaan, dan informasi pembayaran.',
   ];
@@ -413,9 +429,10 @@ async function sendOrderConfirmed(order, { qris } = {}) {
 
   const attachment = isKonveksi ? localQrisAttachment(qris) : null;
   const title = `Pesanan ${order.kode_pesanan} dikonfirmasi`;
-  const intro = isKonveksi
+  const fallbackIntro = isKonveksi
     ? 'Pesanan konveksi Anda telah dikonfirmasi. Berikut rincian jadwal, estimasi pengerjaan, dan pembayaran DP.'
     : 'Pesanan servis Anda telah dikonfirmasi. Berikut jadwal dan estimasi pengerjaannya.';
+  const intro = await resolveConfirmationIntro(order, 'Dikonfirmasi', fallbackIntro);
   const action = {
     label: isKonveksi ? 'Buka Tiket & Bayar DP' : 'Lihat Detail Tiket',
     href: ticketUrl(order.kode_pesanan),

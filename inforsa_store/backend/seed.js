@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const csv = require('csv-parser');
 const bcrypt = require('bcryptjs');
 const pool = require('./db');
@@ -7,9 +8,9 @@ const { seedTestimoniDefaults } = require('./testimoniDefaults');
 
 const DATA_DIR = path.join(__dirname, 'data');
 const STAFF_ACCOUNTS = [
-  { username: 'admin', password: 'admin123', role: 'admin', id_teknisi: null },
-  { username: 'teknisi1', password: 'teknisi123', role: 'teknisi', id_teknisi: 'T01' },
-  { username: 'konveksi1', password: 'konveksi123', role: 'konveksi', id_teknisi: null },
+  { username: 'admin', role: 'admin', id_teknisi: null },
+  { username: 'teknisi1', role: 'teknisi', id_teknisi: 'T01' },
+  { username: 'konveksi1', role: 'konveksi', id_teknisi: null },
 ];
 
 const EXPECTED = {
@@ -119,7 +120,7 @@ async function createSchema(client) {
 
     CREATE TABLE pesanan (
       id_pesanan BIGSERIAL PRIMARY KEY,
-      kode_pesanan VARCHAR(20) NOT NULL UNIQUE,
+      kode_pesanan VARCHAR(32) NOT NULL UNIQUE,
       tanggal_pesan DATE NOT NULL DEFAULT CURRENT_DATE,
       nama_customer VARCHAR(60) NOT NULL,
       no_telepon VARCHAR(20) NOT NULL,
@@ -155,6 +156,7 @@ async function createSchema(client) {
       jenis_penolakan VARCHAR(30) DEFAULT NULL,
       catatan_penolakan TEXT DEFAULT NULL,
       file_revisi TEXT,
+      akses_token TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       CONSTRAINT chk_pesanan_jalur CHECK (
         (id_slot IS NULL OR perangkat IS NOT NULL)
@@ -182,7 +184,7 @@ async function createSchema(client) {
 
     CREATE TABLE dokumentasi_testimoni (
       id SERIAL PRIMARY KEY,
-      kode_pesanan VARCHAR(24),
+      kode_pesanan VARCHAR(32),
       judul VARCHAR(120) NOT NULL,
       bidang VARCHAR(20) NOT NULL CHECK (bidang IN ('Servis', 'Konveksi')),
       kutipan TEXT NOT NULL,
@@ -195,7 +197,7 @@ async function createSchema(client) {
 
     CREATE TABLE ulasan_pelanggan (
       id SERIAL PRIMARY KEY,
-      kode_pesanan VARCHAR(24),
+      kode_pesanan VARCHAR(32),
       nama_pelanggan VARCHAR(80) NOT NULL,
       layanan VARCHAR(120) NOT NULL,
       isi_ulasan TEXT NOT NULL,
@@ -1169,18 +1171,19 @@ async function seedPesananDemo(client, adminId = null) {
   });
 
   for (const order of orders) {
+    const aksesToken = crypto.randomBytes(24).toString('base64url');
     await client.query(
       `INSERT INTO pesanan
         (kode_pesanan, tanggal_pesan, created_at, nama_customer, no_telepon,
-         email_pelanggan, id_layanan, perangkat, jumlah, total_harga_rp,
+         email_pelanggan, id_layanan, perangkat, total_harga_rp,
          detail_ukuran, daftar_layanan, file_desain, catatan, status,
          dikonfirmasi_oleh, alasan_ditolak, tanggal_rencana, sesi_kedatangan,
          catatan_waktu, jadwal_konfirmasi, estimasi_hari, catatan_konfirmasi,
          harga_final_rp, nominal_dp, jumlah_dibayar, bukti_dp_url,
-         catatan_pembayaran, waktu_upload_dp, dp_terverifikasi, bahan)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb,
-               $12::jsonb, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-               $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)`,
+         catatan_pembayaran, waktu_upload_dp, dp_terverifikasi, bahan, jumlah, akses_token)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb,
+               $11::jsonb, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+               $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32)`,
       [
         order.kode,
         order.tanggalPesan,
@@ -1190,7 +1193,6 @@ async function seedPesananDemo(client, adminId = null) {
         order.email,
         order.idLayanan,
         order.perangkat,
-        order.jumlah,
         order.totalHarga,
         order.detailUkuran,
         order.daftarLayanan,
@@ -1213,6 +1215,8 @@ async function seedPesananDemo(client, adminId = null) {
         order.waktuUploadDp,
         order.dpTerverifikasi,
         order.bahan,
+        order.jumlah,
+        aksesToken,
       ],
     );
   }
@@ -1350,6 +1354,14 @@ async function validate(client) {
 }
 
 async function main() {
+  if (process.env.NODE_ENV === 'production' && process.env.FORCE_SEED !== '1') {
+    console.error(
+      'Penolakan keamanan: seed.js tidak dapat dijalankan pada NODE_ENV=production tanpa FORCE_SEED=1.',
+    );
+    await pool.end();
+    process.exit(1);
+  }
+
   const client = await pool.connect();
   try {
     console.log('Menyiapkan skema database...');
@@ -1375,9 +1387,16 @@ async function main() {
     await insertSlot(client, slot);
 
     console.log('Membuat akun staf multi-role...');
+    const envDefaultPassword = String(process.env.SEED_DEFAULT_PASSWORD || '').trim();
+    const fallbackPasswords = {
+      admin: 'admin123',
+      teknisi1: 'teknisi123',
+      konveksi1: 'konveksi123',
+    };
     let adminId = null;
     for (const account of STAFF_ACCOUNTS) {
-      const passwordHash = await bcrypt.hash(account.password, 10);
+      const accountPassword = envDefaultPassword || fallbackPasswords[account.username];
+      const passwordHash = await bcrypt.hash(accountPassword, 10);
       const accountRes = await client.query(
         `INSERT INTO admin (username, password_hash, role, id_teknisi)
          VALUES ($1, $2, $3, $4)
@@ -1393,14 +1412,7 @@ async function main() {
     await validate(client);
     await client.query('COMMIT');
 
-    console.log('\nSeeder selesai.');
-    console.log('Akun staf siap pakai:');
-    for (const account of STAFF_ACCOUNTS) {
-      const teknisi = account.id_teknisi ? ` | id_teknisi: ${account.id_teknisi}` : '';
-      console.log(
-        `  ${account.username.padEnd(10)} / ${account.password.padEnd(12)} | role: ${account.role}${teknisi}`,
-      );
-    }
+    console.log('\nSeeder selesai. Akun staf siap: admin, teknisi1, konveksi1.');
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('\nSeeder gagal:', error.message);

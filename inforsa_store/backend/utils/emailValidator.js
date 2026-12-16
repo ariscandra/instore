@@ -59,7 +59,14 @@ function isBlockedDomain(domain) {
 }
 
 function normalizeEmail(value) {
-  const email = String(value ?? '').trim().toLowerCase();
+  if (typeof value !== 'string' || value.length > 320) {
+    return {
+      email: '',
+      domain: '',
+      error: 'Format email tidak valid. Contoh: nama@gmail.com.',
+    };
+  }
+  const email = value.trim().toLowerCase();
 
   if (!email) {
     return { email: '', domain: '', error: 'Email aktif wajib diisi.' };
@@ -75,7 +82,15 @@ function normalizeEmail(value) {
   const atIndex = email.lastIndexOf('@');
   const localPart = email.slice(0, atIndex);
   const domain = email.slice(atIndex + 1);
-  if (!domain || domain.startsWith('.') || domain.endsWith('.') || localPart.includes('..')) {
+  if (
+    !localPart ||
+    localPart.length > 64 ||
+    !domain ||
+    domain.startsWith('.') ||
+    domain.endsWith('.') ||
+    domain.includes('..') ||
+    localPart.includes('..')
+  ) {
     return {
       email,
       domain: '',

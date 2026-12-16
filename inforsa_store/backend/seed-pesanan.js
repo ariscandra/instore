@@ -2,6 +2,14 @@ const pool = require('./db');
 const { seedPesananDemo } = require('./seed');
 
 async function main() {
+  if (process.env.NODE_ENV === 'production' && process.env.FORCE_SEED !== '1') {
+    console.error(
+      'Penolakan keamanan: seed-pesanan.js tidak dapat dijalankan pada NODE_ENV=production tanpa FORCE_SEED=1.',
+    );
+    await pool.end();
+    process.exit(1);
+  }
+
   const client = await pool.connect();
   try {
     console.log('Menghapus pesanan lama dan mengisi 50 pesanan demo...');

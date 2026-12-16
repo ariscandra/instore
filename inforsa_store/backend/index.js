@@ -12,7 +12,7 @@ const crypto = require('crypto');
 const pool = require('./db');
 
 const { generateChatReply } = require('./services/aiService');
-const { validateEmailWithMx } = require('./utils/emailValidator');
+const { normalizeEmail, validateEmailWithMx } = require('./utils/emailValidator');
 const {
   sendTicketCreated,
   sendOrderConfirmed,
@@ -26,9 +26,24 @@ const {
 } = require('./services/emailService');
 
 const app = express();
+if (process.env.TRUST_PROXY === 'true') {
+  app.set('trust proxy', 1);
+}
 const PORT = process.env.PORT || 5000;
-const JWT_SECRET = process.env.JWT_SECRET || 'inforsa-store-development-secret';
+const isProduction = process.env.NODE_ENV === 'production';
+const rawJwtSecret = String(process.env.JWT_SECRET || '').trim();
+if (isProduction && rawJwtSecret.length < 32) {
+  console.error('FATAL: JWT_SECRET wajib diisi minimal 32 karakter saat NODE_ENV=production.');
+  process.exit(1);
+}
+if (!isProduction && rawJwtSecret.length < 32) {
+  console.warn(
+    '[Auth] Peringatan: JWT_SECRET belum diisi atau kurang dari 32 karakter; menggunakan fallback development.',
+  );
+}
+const JWT_SECRET = rawJwtSecret || 'inforsa-store-development-secret';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '8h';
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync('inforsa-timing-guard-dummy-password', 10);
 
 app.use(
   helmet({
@@ -187,7 +202,58 @@ const uploadRevisi = multer({
   },
 });
 
-app.use('/uploads', express.static(UPLOAD_ROOT));
+app.use('/uploads/qris', express.static(UPLOAD_QRIS_DIR));
+app.use('/uploads/testimoni', express.static(UPLOAD_TESTIMONI_DIR));
+
+const PROTECTED_UPLOAD_DIRS = new Map([
+  ['bukti', UPLOAD_BUKTI_DIR],
+  ['desain', UPLOAD_DESAIN_DIR],
+  ['revisi', UPLOAD_REVISI_DIR],
+]);
+const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+
+function isStaffAuthorizedForLane(user, jenisLayanan) {
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  if (user.role === 'teknisi') return jenisLayanan === 'Servis';
+  if (user.role === 'konveksi') return jenisLayanan === 'Konveksi';
+  return false;
+}
+
+app.get('/uploads/:folder/:file', async (req, res, next) => {
+  const folder = String(req.params.folder || '').trim();
+  const baseDir = PROTECTED_UPLOAD_DIRS.get(folder);
+  if (!baseDir) return next();
+
+  const fileName = String(req.params.file || '');
+  if (!/^[a-zA-Z0-9._-]+$/.test(fileName) || path.basename(fileName) !== fileName) {
+    return sendError(res, 404, 'File tidak ditemukan.');
+  }
+
+  const resolvedPath = path.resolve(baseDir, fileName);
+  if (!resolvedPath.startsWith(`${path.resolve(baseDir)}${path.sep}`)) {
+    return sendError(res, 404, 'File tidak ditemukan.');
+  }
+
+  try {
+    const stat = await fs.promises.stat(resolvedPath).catch(() => null);
+    if (!stat || !stat.isFile()) {
+      return sendError(res, 404, 'File tidak ditemukan.');
+    }
+
+    const ext = path.extname(fileName).toLowerCase();
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!IMAGE_EXTENSIONS.has(ext)) {
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    }
+
+    return res.sendFile(resolvedPath);
+  } catch (err) {
+    console.error('[ProtectedUpload]', err?.message || err);
+    return sendError(res, 500, 'Terjadi kesalahan pada server. Silakan coba lagi.');
+  }
+});
 
 function createRateLimiter({ windowMs, max, message, standardHeaders = true, legacyHeaders = false }) {
   const buckets = new Map();
@@ -251,6 +317,87 @@ const emailCheckRateLimit = createRateLimiter({
   max: 30,
   message: 'Terlalu banyak pengecekan email. Coba lagi dalam 5 menit.',
 });
+const publicReadRateLimit = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 30,
+  message: 'Terlalu banyak permintaan. Coba lagi dalam 1 menit.',
+});
+
+const MIME_TO_KIND = new Map([
+  ['image/jpeg', 'jpeg'],
+  ['image/png', 'png'],
+  ['image/webp', 'webp'],
+  ['application/pdf', 'pdf'],
+  ['application/zip', 'zip'],
+  ['application/x-zip-compressed', 'zip'],
+]);
+
+async function detectMagicFileKind(filePath) {
+  let handle;
+  try {
+    handle = await fs.promises.open(filePath, 'r');
+    const buf = Buffer.alloc(16);
+    const { bytesRead } = await handle.read(buf, 0, 16, 0);
+    if (bytesRead < 4) return null;
+
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+      return 'jpeg';
+    }
+    if (
+      bytesRead >= 8 &&
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47 &&
+      buf[4] === 0x0d &&
+      buf[5] === 0x0a &&
+      buf[6] === 0x1a &&
+      buf[7] === 0x0a
+    ) {
+      return 'png';
+    }
+    if (
+      bytesRead >= 12 &&
+      buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buf.subarray(8, 12).toString('ascii') === 'WEBP'
+    ) {
+      return 'webp';
+    }
+    if (bytesRead >= 5 && buf.subarray(0, 5).toString('ascii') === '%PDF-') {
+      return 'pdf';
+    }
+    if (
+      buf[0] === 0x50 &&
+      buf[1] === 0x4b &&
+      ((buf[2] === 0x03 && buf[3] === 0x04) ||
+        (buf[2] === 0x05 && buf[3] === 0x06) ||
+        (buf[2] === 0x07 && buf[3] === 0x08))
+    ) {
+      return 'zip';
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    if (handle) await handle.close().catch(() => {});
+  }
+}
+
+async function validateUploadedMagicBytes(file, allowedMimes) {
+  if (!file?.path) return false;
+  const mime = String(file.mimetype || '').toLowerCase();
+  if (!allowedMimes.has(mime)) {
+    await fs.promises.unlink(file.path).catch(() => {});
+    return false;
+  }
+  const expectedKind = MIME_TO_KIND.get(mime);
+  const actualKind = await detectMagicFileKind(file.path);
+  if (!expectedKind || !actualKind || actualKind !== expectedKind) {
+    await fs.promises.unlink(file.path).catch(() => {});
+    return false;
+  }
+  return true;
+}
 
 let schemaPromise = null;
 function ensureSchema() {
@@ -278,6 +425,7 @@ function ensureSchema() {
         ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS jenis_penolakan VARCHAR(30) DEFAULT NULL;
         ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS catatan_penolakan TEXT DEFAULT NULL;
         ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS file_revisi TEXT;
+        ALTER TABLE pesanan ADD COLUMN IF NOT EXISTS akses_token TEXT;
         ALTER TABLE pesanan ALTER COLUMN nama_customer TYPE VARCHAR(100);
 
         ALTER TABLE pesanan DROP CONSTRAINT IF EXISTS pesanan_status_check;
@@ -313,7 +461,7 @@ function ensureSchema() {
 
         CREATE TABLE IF NOT EXISTS dokumentasi_testimoni (
           id SERIAL PRIMARY KEY,
-          kode_pesanan VARCHAR(24),
+          kode_pesanan VARCHAR(32),
           judul VARCHAR(120) NOT NULL,
           bidang VARCHAR(20) NOT NULL CHECK (bidang IN ('Servis', 'Konveksi')),
           kutipan TEXT NOT NULL,
@@ -324,14 +472,14 @@ function ensureSchema() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
 
-        ALTER TABLE dokumentasi_testimoni ADD COLUMN IF NOT EXISTS kode_pesanan VARCHAR(24);
+        ALTER TABLE dokumentasi_testimoni ADD COLUMN IF NOT EXISTS kode_pesanan VARCHAR(32);
         ALTER TABLE dokumentasi_testimoni ADD COLUMN IF NOT EXISTS dibuat_oleh VARCHAR(20) NOT NULL DEFAULT 'admin';
         ALTER TABLE dokumentasi_testimoni ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'approved';
         ALTER TABLE dokumentasi_testimoni ALTER COLUMN status SET DEFAULT 'pending';
 
         CREATE TABLE IF NOT EXISTS ulasan_pelanggan (
           id SERIAL PRIMARY KEY,
-          kode_pesanan VARCHAR(24),
+          kode_pesanan VARCHAR(32),
           nama_pelanggan VARCHAR(80) NOT NULL,
           layanan VARCHAR(120) NOT NULL,
           isi_ulasan TEXT NOT NULL,
@@ -340,10 +488,14 @@ function ensureSchema() {
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
 
-        ALTER TABLE ulasan_pelanggan ADD COLUMN IF NOT EXISTS kode_pesanan VARCHAR(24);
+        ALTER TABLE ulasan_pelanggan ADD COLUMN IF NOT EXISTS kode_pesanan VARCHAR(32);
         ALTER TABLE ulasan_pelanggan ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'approved';
         ALTER TABLE ulasan_pelanggan ALTER COLUMN status SET DEFAULT 'pending';
         ALTER TABLE ulasan_pelanggan ALTER COLUMN nama_pelanggan TYPE VARCHAR(100);
+
+        ALTER TABLE pesanan ALTER COLUMN kode_pesanan TYPE VARCHAR(32);
+        ALTER TABLE dokumentasi_testimoni ALTER COLUMN kode_pesanan TYPE VARCHAR(32);
+        ALTER TABLE ulasan_pelanggan ALTER COLUMN kode_pesanan TYPE VARCHAR(32);
 
         CREATE INDEX IF NOT EXISTS idx_dokumentasi_status ON dokumentasi_testimoni (status, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_ulasan_status ON ulasan_pelanggan (status, created_at DESC);
@@ -368,11 +520,12 @@ function ensureSchema() {
 }
 
 app.use('/api/v1', async (req, res, next) => {
+  if (req.path === '/health') return next();
   try {
     await ensureSchema();
     next();
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    sendServerError(res, err, 'EnsureSchema');
   }
 });
 
@@ -434,6 +587,16 @@ async function getQrisSettings() {
 
 function nominalDpFrom(total) {
   return Math.ceil((Number(total) || 0) * 0.5);
+}
+
+const ORDER_CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+function randomOrderSuffix(length = 8) {
+  let suffix = '';
+  for (let index = 0; index < length; index += 1) {
+    suffix += ORDER_CODE_ALPHABET[crypto.randomInt(0, ORDER_CODE_ALPHABET.length)];
+  }
+  return suffix;
 }
 
 const PESANAN_SELECT = `
@@ -506,6 +669,13 @@ const SLOT_SELECT = `
 
 function sendError(res, status, message) {
   return res.status(status).json({ error: message });
+}
+
+function sendServerError(res, err, context = 'Server') {
+  console.error(`[${context}]`, err?.stack || err?.message || err);
+  return res.status(500).json({
+    error: 'Terjadi kesalahan pada server. Silakan coba lagi.',
+  });
 }
 
 function normalizeNama(value) {
@@ -659,9 +829,56 @@ function requireRole(...roles) {
   };
 }
 
+function toPublicOrderView(order) {
+  if (!order) return null;
+  return {
+    kode_pesanan: order.kode_pesanan,
+    tanggal_pesan: order.tanggal_pesan,
+    nama_customer: order.nama_customer,
+    no_telepon: order.no_telepon,
+    email_pelanggan: order.email_pelanggan,
+    id_layanan: order.id_layanan,
+    kode_layanan: order.kode_layanan,
+    nama_layanan: order.nama_layanan,
+    jenis_layanan: order.jenis_layanan,
+    kategori_perangkat: order.kategori_perangkat,
+    perangkat: order.perangkat,
+    jumlah: order.jumlah,
+    detail_ukuran: order.detail_ukuran,
+    daftar_layanan: order.daftar_layanan,
+    file_desain: order.file_desain,
+    file_revisi: order.file_revisi,
+    catatan: order.catatan,
+    total_harga_rp: order.total_harga_rp,
+    harga_final_rp: order.harga_final_rp,
+    nominal_dp: order.nominal_dp,
+    jumlah_dibayar: order.jumlah_dibayar,
+    bukti_dp_url: order.bukti_dp_url,
+    catatan_pembayaran: order.catatan_pembayaran,
+    waktu_upload_dp: order.waktu_upload_dp,
+    dp_terverifikasi: order.dp_terverifikasi,
+    alasan_tolak_dp: order.alasan_tolak_dp,
+    status: order.status,
+    alasan_ditolak: order.alasan_ditolak,
+    jenis_penolakan: order.jenis_penolakan,
+    catatan_penolakan: order.catatan_penolakan,
+    bahan: order.bahan,
+    tanggal_rencana: order.tanggal_rencana,
+    sesi_kedatangan: order.sesi_kedatangan,
+    catatan_waktu: order.catatan_waktu,
+    jadwal_konfirmasi: order.jadwal_konfirmasi,
+    estimasi_hari: order.estimasi_hari,
+    slot_tanggal: order.slot_tanggal,
+    jam_mulai: order.jam_mulai,
+    nama_teknisi: order.nama_teknisi,
+    created_at: order.created_at,
+  };
+}
+
 function sanitizeOrderForRole(order, role) {
-  if (role === 'admin' || role === 'konveksi') return order;
   const sanitized = { ...order };
+  delete sanitized.akses_token;
+  if (role === 'admin' || role === 'konveksi') return sanitized;
   delete sanitized.total_harga_rp;
   delete sanitized.harga_rp;
   delete sanitized.harga_final_rp;
@@ -1122,16 +1339,29 @@ function parseId(raw) {
 
 app.get('/api/v1/health', async (req, res) => {
   try {
-    const result = await pool.query('SELECT NOW() AS now');
-    res.json({ status: 'Connected', time: result.rows[0].now });
+    await pool.query('SELECT 1');
+    return res.json({ status: 'ok' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('[Health]', err?.message || err);
+    return res.status(503).json({ status: 'error', error: 'Layanan tidak tersedia.' });
   }
 });
 
 app.post('/api/v1/validate-email', emailCheckRateLimit, async (req, res) => {
   try {
-    const result = await validateEmailWithMx(req.body?.email);
+    const rawEmail = req.body?.email;
+    const syntax = normalizeEmail(rawEmail);
+    if (syntax.error) {
+      return res.status(400).json({
+        valid: false,
+        email: syntax.email || '',
+        domain: syntax.domain || '',
+        message: syntax.error,
+        code: 'INVALID_EMAIL',
+      });
+    }
+
+    const result = await validateEmailWithMx(syntax.email);
     res.json({
       valid: result.valid,
       email: result.email || '',
@@ -1146,7 +1376,9 @@ app.post('/api/v1/validate-email', emailCheckRateLimit, async (req, res) => {
 });
 
 function emailTestGuard(req, res, next) {
-  if (process.env.NODE_ENV !== 'production') return next();
+  if (process.env.ENABLE_EMAIL_TEST !== 'true') {
+    return sendError(res, 404, 'Endpoint tidak ditemukan.');
+  }
   return authMiddleware(req, res, () => requireRole('admin')(req, res, next));
 }
 
@@ -1157,12 +1389,12 @@ app.post('/api/v1/email/test', emailTestGuard, async (req, res) => {
 
     const verification = await verifyTransporter();
     if (!verification.ok) {
-      return sendError(res, 503, `SMTP belum siap: ${verification.error}`);
+      return sendError(res, 503, 'Layanan SMTP belum siap.');
     }
 
     const result = await sendTestEmail(check.email);
     if (!result.ok) {
-      return sendError(res, 502, `Email uji gagal dikirim: ${result.error}`);
+      return sendError(res, 502, 'Email uji gagal dikirim.');
     }
 
     return res.json({ sent: true, to: check.email });
@@ -1207,7 +1439,7 @@ app.get('/api/v1/layanan', async (req, res) => {
       })),
     );
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
@@ -1240,10 +1472,15 @@ app.get('/api/v1/dokumentasi', optionalAuth, async (req, res) => {
     }
 
     const where = filters.length > 0 ? `WHERE ${filters.join(' AND ')}` : '';
-    const result = await pool.query(
-      `SELECT id, kode_pesanan, judul, bidang, kutipan, foto_url,
+    const selectColumns = isAdmin
+      ? `id, kode_pesanan, judul, bidang, kutipan, foto_url,
               to_char(tanggal_selesai, 'YYYY-MM-DD') AS tanggal_selesai,
-              dibuat_oleh, status, created_at
+              dibuat_oleh, status, created_at`
+      : `id, judul, bidang, kutipan, foto_url,
+              to_char(tanggal_selesai, 'YYYY-MM-DD') AS tanggal_selesai,
+              dibuat_oleh, status, created_at`;
+    const result = await pool.query(
+      `SELECT ${selectColumns}
        FROM dokumentasi_testimoni
        ${where}
        ORDER BY created_at DESC, id DESC`,
@@ -1252,11 +1489,11 @@ app.get('/api/v1/dokumentasi', optionalAuth, async (req, res) => {
 
     res.json(result.rows);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
-app.get('/api/v1/ulasan', optionalAuth, async (req, res) => {
+app.get('/api/v1/ulasan', publicReadRateLimit, optionalAuth, async (req, res) => {
   try {
     const isAdmin = req.user?.role === 'admin';
     const requested = String(req.query.status ?? '').trim().toLowerCase();
@@ -1276,8 +1513,12 @@ app.get('/api/v1/ulasan', optionalAuth, async (req, res) => {
       where = 'WHERE status = $1';
     }
 
+    const selectColumns = isAdmin
+      ? 'id, kode_pesanan, nama_pelanggan, layanan, isi_ulasan, status, created_at'
+      : 'id, nama_pelanggan, layanan, isi_ulasan, status, created_at';
+
     const result = await pool.query(
-      `SELECT id, kode_pesanan, nama_pelanggan, layanan, isi_ulasan, status, created_at
+      `SELECT ${selectColumns}
        FROM ulasan_pelanggan
        ${where}
        ORDER BY created_at DESC, id DESC`,
@@ -1286,7 +1527,7 @@ app.get('/api/v1/ulasan', optionalAuth, async (req, res) => {
 
     res.json(result.rows);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
@@ -1333,6 +1574,9 @@ app.post('/api/v1/dokumentasi', authMiddleware, uploadTestimoni.single('foto'), 
   }
   if (!uploaded) {
     return sendError(res, 400, 'Foto dokumentasi wajib diunggah.');
+  }
+  if (!(await validateUploadedMagicBytes(uploaded, ALLOWED_IMAGE_MIME))) {
+    return sendError(res, 400, 'Isi file foto tidak valid. Gunakan JPG, JPEG, PNG, atau WEBP.');
   }
   if (rawTanggalSelesai && !tanggalSelesai) {
     removeUploaded();
@@ -1400,7 +1644,7 @@ app.post('/api/v1/dokumentasi', authMiddleware, uploadTestimoni.single('foto'), 
   } catch (err) {
     if (begun) await client.query('ROLLBACK').catch(() => {});
     removeUploaded();
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   } finally {
     client.release();
   }
@@ -1423,6 +1667,9 @@ app.patch(
     if (!id) {
       removeUploaded();
       return sendError(res, 400, 'ID dokumentasi tidak valid.');
+    }
+    if (uploaded && !(await validateUploadedMagicBytes(uploaded, ALLOWED_IMAGE_MIME))) {
+      return sendError(res, 400, 'Isi file foto tidak valid. Gunakan JPG, JPEG, PNG, atau WEBP.');
     }
 
     const body = req.body || {};
@@ -1516,7 +1763,7 @@ app.patch(
       });
     } catch (err) {
       removeUploaded();
-      res.status(500).json({ error: err.message });
+      return sendServerError(res, err, 'API');
     }
   },
 );
@@ -1542,7 +1789,7 @@ app.delete('/api/v1/dokumentasi/:id', authMiddleware, requireRole('admin'), asyn
 
     res.json({ id, removed: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
@@ -1580,7 +1827,7 @@ app.post('/api/v1/ulasan', optionalAuth, async (req, res) => {
       if (err.code === '23505') {
         return sendError(res, 409, 'Ulasan untuk kode pesanan ini sudah pernah dikirim.');
       }
-      return res.status(500).json({ error: err.message });
+      return sendServerError(res, err, 'API');
     }
   }
 
@@ -1634,7 +1881,7 @@ app.post('/api/v1/ulasan', optionalAuth, async (req, res) => {
     if (err.code === '23505') {
       return sendError(res, 409, 'Ulasan untuk kode pesanan ini sudah pernah dikirim.');
     }
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
@@ -1685,7 +1932,7 @@ app.patch('/api/v1/ulasan/:id', authMiddleware, requireRole('admin'), async (req
 
     res.json(result.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
@@ -1700,7 +1947,7 @@ app.delete('/api/v1/ulasan/:id', authMiddleware, requireRole('admin'), async (re
     }
     res.json({ id, removed: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
@@ -1738,15 +1985,17 @@ app.get('/api/v1/pesanan', authMiddleware, async (req, res) => {
       scope: scope.value,
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
-app.get('/api/v1/pesanan/:kode', async (req, res) => {
+app.get('/api/v1/pesanan/:kode', publicReadRateLimit, optionalAuth, async (req, res) => {
   try {
     const kodePesanan = String(req.params.kode ?? '').trim().toUpperCase();
     const pesanan = await getPesananByKode(kodePesanan);
     if (!pesanan) return sendError(res, 404, 'Pesanan tidak ditemukan.');
+
+    const staffAllowed = isStaffAuthorizedForLane(req.user, pesanan.jenis_layanan);
 
     const ulasanResult = await pool.query(
       `SELECT id, isi_ulasan, status, created_at
@@ -1758,13 +2007,17 @@ app.get('/api/v1/pesanan/:kode', async (req, res) => {
     );
     const ulasan = ulasanResult.rows[0] || null;
 
+    const payload = staffAllowed
+      ? sanitizeOrderForRole(pesanan, req.user.role)
+      : toPublicOrderView(pesanan);
+
     res.json({
-      ...pesanan,
+      ...payload,
       sudah_diulas: Boolean(ulasan),
       ulasan,
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
@@ -1781,6 +2034,14 @@ app.post('/api/v1/pesanan', orderRateLimit, uploadDesain.single('file_desain'), 
     removeUploaded();
     return sendError(res, status, message);
   };
+
+  if (uploadedFile && !(await validateUploadedMagicBytes(uploadedFile, ALLOWED_DESAIN_MIME))) {
+    return sendError(
+      res,
+      400,
+      'Isi file desain tidak valid. Gunakan PNG, JPG, JPEG, WEBP, PDF, atau ZIP.',
+    );
+  }
 
   const nama = normalizeNama(body.nama_customer);
   if (nama.error) return fail(400, nama.error);
@@ -2016,46 +2277,54 @@ app.post('/api/v1/pesanan', orderRateLimit, uploadDesain.single('file_desain'), 
     const { kode_tanggal: kodeTanggal, tanggal_pesan: tanggalPesan } = dateRes.rows[0];
     const prefix = `INF-${kodeTanggal}-`;
 
-    // Serialize penomoran per tanggal agar dua request tidak memperoleh nomor yang sama.
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [prefix]);
+    let kodePesanan = '';
+    let insertRes = null;
+    const MAX_CODE_ATTEMPTS = 5;
 
-    const nomorRes = await client.query(
-      `SELECT COALESCE(MAX(RIGHT(kode_pesanan, 3)::int), 0) AS last_number
-       FROM pesanan WHERE kode_pesanan LIKE $1`,
-      [`${prefix}%`],
-    );
-    const nomorUrut = String(nomorRes.rows[0].last_number + 1).padStart(3, '0');
-    const kodePesanan = `${prefix}${nomorUrut}`;
+    for (let attempt = 1; attempt <= MAX_CODE_ATTEMPTS; attempt += 1) {
+      kodePesanan = `${prefix}${randomOrderSuffix()}`;
+      // Savepoint agar kegagalan unique constraint tidak membatalkan transaksi induk.
+      await client.query('SAVEPOINT order_code_attempt');
+      try {
+        insertRes = await client.query(
+          `INSERT INTO pesanan
+            (kode_pesanan, tanggal_pesan, nama_customer, no_telepon, email_pelanggan, id_layanan,
+             perangkat, id_slot, jumlah, total_harga_rp, detail_ukuran, daftar_layanan,
+             file_desain, catatan, status, tanggal_rencana, sesi_kedatangan, catatan_waktu, bahan)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $13, $14, 'Menunggu Konfirmasi',
+             $15, $16, $17, $18)
+           RETURNING id_pesanan`,
+          [
+            kodePesanan,
+            tanggalPesan,
+            nama.value,
+            telepon.value,
+            email.value,
+            idLayanan,
+            perangkat,
+            idSlot,
+            jumlah,
+            totalHarga,
+            detailUkuran,
+            daftarLayanan ? JSON.stringify(daftarLayanan) : null,
+            fileDesain,
+            catatan,
+            tanggalRencana,
+            sesiKedatangan,
+            catatanWaktu,
+            bahan,
+          ],
+        );
+        break;
+      } catch (err) {
+        await client.query('ROLLBACK TO SAVEPOINT order_code_attempt');
+        if (err.code !== '23505' || attempt === MAX_CODE_ATTEMPTS) throw err;
+      }
+    }
 
-    const insertRes = await client.query(
-      `INSERT INTO pesanan
-        (kode_pesanan, tanggal_pesan, nama_customer, no_telepon, email_pelanggan, id_layanan,
-         perangkat, id_slot, jumlah, total_harga_rp, detail_ukuran, daftar_layanan,
-         file_desain, catatan, status, tanggal_rencana, sesi_kedatangan, catatan_waktu, bahan)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $13, $14, 'Menunggu Konfirmasi',
-         $15, $16, $17, $18)
-       RETURNING id_pesanan`,
-      [
-        kodePesanan,
-        tanggalPesan,
-        nama.value,
-        telepon.value,
-        email.value,
-        idLayanan,
-        perangkat,
-        idSlot,
-        jumlah,
-        totalHarga,
-        detailUkuran,
-        daftarLayanan ? JSON.stringify(daftarLayanan) : null,
-        fileDesain,
-        catatan,
-        tanggalRencana,
-        sesiKedatangan,
-        catatanWaktu,
-        bahan,
-      ],
-    );
+    if (!insertRes) {
+      throw new Error('Gagal membuat kode pesanan unik.');
+    }
 
     const detail = await getPesananByKode(kodePesanan, client);
     await client.query('COMMIT');
@@ -2063,7 +2332,14 @@ app.post('/api/v1/pesanan', orderRateLimit, uploadDesain.single('file_desain'), 
 
     res
       .status(201)
-      .json(detail || { id_pesanan: insertRes.rows[0].id_pesanan, kode_pesanan: kodePesanan });
+      .json(
+        detail
+          ? toPublicOrderView(detail)
+          : {
+              id_pesanan: insertRes.rows[0].id_pesanan,
+              kode_pesanan: kodePesanan,
+            },
+      );
 
     if (detail) sendStaffOrderNotification(detail);
     if (detail) sendTicketCreated(detail);
@@ -2073,7 +2349,7 @@ app.post('/api/v1/pesanan', orderRateLimit, uploadDesain.single('file_desain'), 
     if (err.code === '23505') {
       return sendError(res, 409, 'Pesanan bentrok dengan data lain. Coba kirim ulang.');
     }
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   } finally {
     client.release();
   }
@@ -2096,6 +2372,13 @@ app.patch(
     const kodePesanan = String(req.params.kode ?? '').trim().toUpperCase();
     if (!uploadedFile || uploadedFile.size === 0) {
       return fail(400, 'Unggah file revisi terlebih dahulu.');
+    }
+    if (!(await validateUploadedMagicBytes(uploadedFile, ALLOWED_DESAIN_MIME))) {
+      return sendError(
+        res,
+        400,
+        'Isi file revisi tidak valid. Gunakan PNG, JPG, JPEG, WEBP, PDF, atau ZIP.',
+      );
     }
 
     let client;
@@ -2209,11 +2492,11 @@ app.patch(
 
       const detail = await getPesananByKode(kodePesanan, client);
       await client.query('COMMIT');
-      return res.json(detail);
+      return res.json(toPublicOrderView(detail));
     } catch (err) {
       if (begun) await client.query('ROLLBACK').catch(() => {});
       removeUploaded();
-      return res.status(500).json({ error: err.message });
+      return sendServerError(res, err, 'API');
     } finally {
       client.release();
     }
@@ -2377,12 +2660,9 @@ app.patch('/api/v1/pesanan/:kode', authMiddleware, async (req, res) => {
       }
     }
 
-    if (
-      isKonveksi &&
-      status === 'Diproses' &&
-      Number(nominalDp) > 0 &&
-      dpTerverifikasi !== true
-    ) {
+    const totalHarga = Number(pesanan.harga_final_rp ?? pesanan.total_harga_rp) || 0;
+
+    if (isKonveksi && status === 'Diproses' && totalHarga > 0 && dpTerverifikasi !== true) {
       await client.query('ROLLBACK');
       return sendError(res, 400, 'Verifikasi bukti pembayaran DP terlebih dahulu.');
     }
@@ -2401,10 +2681,6 @@ app.patch('/api/v1/pesanan/:kode', authMiddleware, async (req, res) => {
           400,
           'Unggah dokumentasi pengerjaan terlebih dahulu sebelum menandai pesanan Selesai.',
         );
-      }
-      if (isKonveksi && Number(pesanan.nominal_dp) > 0 && !pesanan.dp_terverifikasi) {
-        await client.query('ROLLBACK');
-        return sendError(res, 400, 'Verifikasi bukti pembayaran DP terlebih dahulu.');
       }
     }
 
@@ -2497,7 +2773,7 @@ app.patch('/api/v1/pesanan/:kode', authMiddleware, async (req, res) => {
     if (err.code === '23505') {
       return sendError(res, 409, 'Pesanan bentrok dengan data lain. Coba kirim ulang.');
     }
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   } finally {
     client.release();
   }
@@ -2530,6 +2806,13 @@ app.post(
     }
     if (!uploadedFile) {
       return fail(400, 'Unggah foto atau screenshot bukti pembayaran.');
+    }
+    if (!(await validateUploadedMagicBytes(uploadedFile, ALLOWED_IMAGE_MIME))) {
+      return sendError(
+        res,
+        400,
+        'Isi file bukti pembayaran tidak valid. Gunakan JPG, JPEG, PNG, atau WEBP.',
+      );
     }
 
     const client = await pool.connect();
@@ -2587,11 +2870,11 @@ app.post(
 
       const detail = await getPesananByKode(kodePesanan, client);
       await client.query('COMMIT');
-      res.json({ ...detail, menunggu_verifikasi_dp: true });
+      res.json({ ...toPublicOrderView(detail), menunggu_verifikasi_dp: true });
     } catch (err) {
       if (begun) await client.query('ROLLBACK').catch(() => {});
       removeUploaded();
-      res.status(500).json({ error: err.message });
+      return sendServerError(res, err, 'API');
     } finally {
       client.release();
     }
@@ -2651,9 +2934,9 @@ app.patch(
 
       const detail = await getPesananByKode(kodePesanan);
       if (aksi === 'verifikasi' && detail) sendDpVerified(detail);
-      res.json(detail);
+      res.json(sanitizeOrderForRole(detail, req.user.role));
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      return sendServerError(res, err, 'API');
     }
   },
 );
@@ -2662,7 +2945,7 @@ app.get('/api/v1/pengaturan/qris', async (req, res) => {
   try {
     res.json(await getQrisSettings());
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
@@ -2678,6 +2961,13 @@ app.post(
     };
 
     try {
+      if (uploadedFile && !(await validateUploadedMagicBytes(uploadedFile, ALLOWED_IMAGE_MIME))) {
+        return sendError(
+          res,
+          400,
+          'Isi file QRIS tidak valid. Gunakan JPG, JPEG, PNG, atau WEBP.',
+        );
+      }
       const namaMerchant =
         String(req.body?.nama_merchant ?? '')
           .replace(/\s+/g, ' ')
@@ -2703,7 +2993,7 @@ app.post(
       res.json(await getQrisSettings());
     } catch (err) {
       removeUploaded();
-      res.status(500).json({ error: err.message });
+      return sendServerError(res, err, 'API');
     }
   },
 );
@@ -2720,9 +3010,7 @@ function sanitizeChatHistory(rawHistory) {
         .trim()
         .slice(0, 1000);
       if (!text) return null;
-      const rawRole = String(item.role ?? '').toLowerCase();
-      const role = ['assistant', 'model', 'bot'].includes(rawRole) ? 'assistant' : 'user';
-      return { role, text };
+      return { role: 'user', text };
     })
     .filter(Boolean)
     .slice(-6);
@@ -2774,6 +3062,7 @@ app.post('/api/v1/auth/login', loginRateLimit, async (req, res) => {
       [username],
     );
     if (result.rows.length === 0) {
+      await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
       return sendError(res, 401, 'Username atau password salah.');
     }
 
@@ -2807,7 +3096,7 @@ app.post('/api/v1/auth/login', loginRateLimit, async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
@@ -2913,7 +3202,7 @@ app.get('/api/v1/statistik/ringkasan', authMiddleware, requireRole('admin'), asy
       recent_orders: recentRes.rows,
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
@@ -2928,7 +3217,7 @@ app.get('/api/v1/users', authMiddleware, requireRole('admin'), async (req, res) 
     );
     res.json(result.rows);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
@@ -2949,8 +3238,8 @@ app.post('/api/v1/users', authMiddleware, requireRole('admin'), async (req, res)
       'Username 3-40 karakter, hanya huruf kecil, angka, titik, garis bawah, atau strip.',
     );
   }
-  if (password.length < 6 || password.length > 100) {
-    return sendError(res, 400, 'Password minimal 6 karakter.');
+  if (password.length < 10 || password.length > 100) {
+    return sendError(res, 400, 'Password minimal 10 karakter.');
   }
   if (!STAFF_ROLES.includes(role)) {
     return sendError(res, 400, 'Role harus admin, teknisi, atau konveksi.');
@@ -2977,7 +3266,7 @@ app.post('/api/v1/users', authMiddleware, requireRole('admin'), async (req, res)
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
@@ -2985,8 +3274,8 @@ app.patch('/api/v1/users/:id/password', authMiddleware, requireRole('admin'), as
   const id = parseId(req.params.id);
   const password = String(req.body?.password ?? '');
   if (!id) return sendError(res, 400, 'ID akun tidak valid.');
-  if (password.length < 6 || password.length > 100) {
-    return sendError(res, 400, 'Password minimal 6 karakter.');
+  if (password.length < 10 || password.length > 100) {
+    return sendError(res, 400, 'Password minimal 10 karakter.');
   }
   try {
     const hash = await bcrypt.hash(password, 10);
@@ -2997,7 +3286,7 @@ app.patch('/api/v1/users/:id/password', authMiddleware, requireRole('admin'), as
     if (result.rows.length === 0) return sendError(res, 404, 'Akun tidak ditemukan.');
     res.json({ id_admin: id, reset: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 
@@ -3014,7 +3303,7 @@ app.delete('/api/v1/users/:id', authMiddleware, requireRole('admin'), async (req
     if (result.rows.length === 0) return sendError(res, 404, 'Akun tidak ditemukan.');
     res.json({ id_admin: id, removed: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return sendServerError(res, err, 'API');
   }
 });
 

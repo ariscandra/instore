@@ -237,15 +237,9 @@ Aplikasi dapat dibuka di:
 - Backend API: `http://localhost:5000`
 - Halaman masuk staf: `http://localhost:5173/masuk`
 
-### 6. Akun demo
+### 6. Akun staf awal
 
-Akun berikut dibuat oleh `seed.js`:
-
-| Peran | Username | Password | Akses |
-| :--- | :--- | :--- | :--- |
-| Admin | `admin` | `admin123` | Seluruh fitur operasional |
-| Teknisi | `teknisi1` | `teknisi123` | Menu Servis dan jadwal |
-| Konveksi | `konveksi1` | `konveksi123` | Menu Konveksi dan pembayaran DP |
+Saat menjalankan `npm run seed` di lingkungan pengembangan, akun staf (`admin`, `teknisi1`, `konveksi1`) dibuat menggunakan `SEED_DEFAULT_PASSWORD` (bila diatur di `.env`) atau password acak sekali tampil di output terminal. Segera ubah password melalui dasbor Admin sebelum dipakai di produksi.
 
 ## Perintah npm
 

@@ -2,6 +2,8 @@ const GOOGLE_AI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/mod
 const VERTEX_AI_ENDPOINT = 'https://aiplatform.googleapis.com/v1/publishers/google/models';
 const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 const REQUEST_TIMEOUT_MS = 12000;
+const CUSTOM_AI_TIMEOUT_MS = 10000;
+const ORDER_CONFIRM_TIMEOUT_MS = 5000;
 const HISTORY_LIMIT = 6;
 const HISTORY_CHAR_LIMIT = 1000;
 const MESSAGE_CHAR_LIMIT = 500;
@@ -81,9 +83,7 @@ function normalizeHistory(history) {
       if (!item || typeof item !== 'object') return null;
       const text = normalizeText(item.text ?? item.message ?? item.content).slice(0, HISTORY_CHAR_LIMIT);
       if (!text) return null;
-      const rawRole = String(item.role ?? '').toLowerCase();
-      const role = ['assistant', 'model', 'bot'].includes(rawRole) ? 'assistant' : 'user';
-      return { role, text };
+      return { role: 'user', text };
     })
     .filter(Boolean)
     .slice(-HISTORY_LIMIT);
@@ -187,23 +187,50 @@ async function callGeminiAdapter({ message, history, systemPrompt, signal }) {
   throw new Error('Gemini tidak mengembalikan balasan.');
 }
 
-async function callCustomModelAdapter({ message, history, systemPrompt, signal }) {
-  const url = process.env.CUSTOM_AI_URL?.trim();
-  if (!url) throw new Error('CUSTOM_AI_URL belum diisi.');
+function buildAiServiceUrl(pathname) {
+  const base = process.env.AI_SERVICE_BASE_URL?.trim();
+  if (base) return `${base.replace(/\/+$/, '')}${pathname}`;
 
+  const customUrl = process.env.CUSTOM_AI_URL?.trim();
+  if (!customUrl) return '';
+  try {
+    const parsed = new URL(customUrl);
+    parsed.pathname = pathname;
+    parsed.search = '';
+    parsed.hash = '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+function buildCustomAiHeaders() {
   const headers = { 'Content-Type': 'application/json' };
   const apiKey = process.env.CUSTOM_AI_API_KEY?.trim();
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  return headers;
+}
+
+async function callCustomModelAdapter({ message, history, systemPrompt, signal }) {
+  const url = process.env.CUSTOM_AI_URL?.trim();
+  if (!url) throw new Error('CUSTOM_AI_URL belum diisi.');
+  if (!/^https?:\/\//i.test(url)) throw new Error('CUSTOM_AI_URL harus berupa URL HTTP(S).');
+
+  const timeoutSignal = AbortSignal.timeout(CUSTOM_AI_TIMEOUT_MS);
+  const requestSignal =
+    signal && typeof AbortSignal.any === 'function'
+      ? AbortSignal.any([signal, timeoutSignal])
+      : timeoutSignal;
 
   const response = await fetch(url, {
     method: 'POST',
-    headers,
+    headers: buildCustomAiHeaders(),
     body: JSON.stringify({
       message,
       history: normalizeHistory(history),
       system_prompt: systemPrompt,
     }),
-    signal,
+    signal: requestSignal,
   });
 
   if (!response.ok) {
@@ -223,6 +250,65 @@ async function callCustomModelAdapter({ message, history, systemPrompt, signal }
   const reply = normalizeText(data?.reply || data?.response || data?.message);
   if (!reply) throw new Error('Custom AI tidak mengembalikan balasan.');
   return reply;
+}
+
+const ORDER_CONFIRMATION_STATUS = new Map([
+  ['menunggu', 'Menunggu'],
+  ['menunggu konfirmasi', 'Menunggu'],
+  ['dikonfirmasi', 'Dikonfirmasi'],
+  ['diproses', 'Dikonfirmasi'],
+  ['menunggu pembayaran dp', 'Dikonfirmasi'],
+  ['selesai', 'Dikonfirmasi'],
+  ['ditolak', 'Ditolak'],
+]);
+
+function normalizeOrderConfirmationInput(input = {}) {
+  const statusKey = normalizeText(input.status).toLowerCase();
+  return {
+    kode_pesanan: normalizeText(input.kode_pesanan).slice(0, 80),
+    nama_customer: normalizeText(input.nama_customer).slice(0, 120) || null,
+    nama_layanan: normalizeText(input.nama_layanan).slice(0, 160),
+    status: ORDER_CONFIRMATION_STATUS.get(statusKey) || 'Menunggu',
+  };
+}
+
+async function generateOrderConfirmation(input = {}) {
+  const payload = normalizeOrderConfirmationInput(input);
+  if (!payload.kode_pesanan || !payload.nama_layanan) return null;
+
+  const url = buildAiServiceUrl('/order-confirmation');
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: buildCustomAiHeaders(),
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(ORDER_CONFIRM_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      console.error('[OrderConfirmationAI] HTTP', response.status);
+      return null;
+    }
+
+    const data = await response.json();
+    const reply = normalizeText(data?.reply).slice(0, 600);
+    if (!reply) return null;
+
+    return {
+      reply,
+      generated_by_ai: data?.generated_by_ai === true,
+      model: typeof data?.model === 'string' ? data.model : null,
+    };
+  } catch (error) {
+    const reason =
+      error?.name === 'TimeoutError' || error?.name === 'AbortError'
+        ? `timeout ${ORDER_CONFIRM_TIMEOUT_MS} ms`
+        : 'request failed';
+    console.error('[OrderConfirmationAI] fallback:', reason);
+    return null;
+  }
 }
 
 async function callGroqAdapter({ message, history, systemPrompt }) {
@@ -349,45 +435,44 @@ async function generateChatReply(pool, { message, history } = {}) {
   const requestedProvider = String(process.env.AI_PROVIDER || 'groq')
     .trim()
     .toLowerCase();
-  const provider = ['custom', 'gemini'].includes(requestedProvider)
-    ? requestedProvider
-    : 'groq';
-
-  const controller = provider === 'groq' ? null : new AbortController();
-  const timeout = controller
-    ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
-    : null;
-
-  try {
-    let reply;
-
-    if (provider === 'custom') {
-      reply = await callCustomModelAdapter({
-        message: text,
-        history,
-        systemPrompt,
-        signal: controller.signal,
-      });
-    } else if (provider === 'groq') {
-      reply = await callGroqAdapter({ message: text, history, systemPrompt });
-    } else {
-      reply = await callGeminiAdapter({
-        message: text,
-        history,
-        systemPrompt,
-        signal: controller.signal,
-      });
-    }
-
-    return { reply, provider };
-  } catch (error) {
-    if (!error?.status && !error?.logged) {
-      console.error('[AI Adapter Error]', `${provider} gagal:`, error?.message || error);
-    }
-    return { reply: getRuleBasedFallback(text), provider: 'fallback' };
-  } finally {
-    if (timeout) clearTimeout(timeout);
+  const providerOrder = [];
+  if (process.env.CUSTOM_AI_URL?.trim()) providerOrder.push('custom');
+  if (requestedProvider === 'gemini' && process.env.GEMINI_API_KEY?.trim()) {
+    providerOrder.push('gemini');
   }
+  if (requestedProvider !== 'gemini' && process.env.GROQ_API_KEY?.trim()) {
+    providerOrder.push('groq');
+  }
+
+  for (const provider of providerOrder) {
+    try {
+      let reply;
+      if (provider === 'custom') {
+        reply = await callCustomModelAdapter({
+          message: text,
+          history,
+          systemPrompt,
+        });
+      } else if (provider === 'groq') {
+        reply = await callGroqAdapter({ message: text, history, systemPrompt });
+      } else {
+        reply = await callGeminiAdapter({
+          message: text,
+          history,
+          systemPrompt,
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+      }
+
+      return { reply, provider };
+    } catch (error) {
+      if (!error?.status && !error?.logged) {
+        console.error('[AI Adapter Error]', `${provider} gagal:`, error?.message || error);
+      }
+    }
+  }
+
+  return { reply: getRuleBasedFallback(text), provider: 'fallback' };
 }
 
 module.exports = {
@@ -396,5 +481,6 @@ module.exports = {
   callCustomModelAdapter,
   callGroqAdapter,
   generateChatReply,
+  generateOrderConfirmation,
   getRuleBasedFallback,
 };

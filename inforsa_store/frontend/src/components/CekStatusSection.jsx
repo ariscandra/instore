@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Loader2, Search } from 'lucide-react';
-import api, { getApiError } from '../api';
+import api, { getApiError, parseTicketLookupInput } from '../api';
 import { formatJam, formatTanggalPanjang } from '../format';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -43,7 +43,8 @@ export default function CekStatusSection({ navigate }) {
 
   async function submitStatus(event) {
     event.preventDefault();
-    const normalized = kode.trim().toUpperCase();
+    const parsed = parseTicketLookupInput(kode);
+    const normalized = parsed.kode;
 
     if (!normalized) {
       setResult(null);
@@ -62,7 +63,7 @@ export default function CekStatusSection({ navigate }) {
     } catch (requestError) {
       setError(
         requestError?.response?.status === 404
-          ? 'Kode tiket tidak ditemukan. Periksa kembali huruf dan angka pada tiket Anda.'
+          ? 'Kode tiket tidak ditemukan. Periksa kembali kode dari email Anda.'
           : getApiError(requestError, 'Status pesanan gagal diperiksa. Coba lagi.'),
       );
     } finally {
@@ -72,7 +73,8 @@ export default function CekStatusSection({ navigate }) {
 
   function openTicket(event, kodePesanan) {
     event.preventDefault();
-    const target = `/tiket?kode=${encodeURIComponent(kodePesanan)}`;
+    const params = new URLSearchParams({ kode: kodePesanan });
+    const target = `/tiket?${params.toString()}`;
     if (navigate) {
       navigate(target);
       return;
@@ -81,6 +83,9 @@ export default function CekStatusSection({ navigate }) {
   }
 
   const services = result ? getServiceNames(result) : [];
+  const activeTicketHref = result?.kode_pesanan
+    ? `/tiket?${new URLSearchParams({ kode: result.kode_pesanan }).toString()}`
+    : '/tiket';
 
   return (
     <section
@@ -104,33 +109,39 @@ export default function CekStatusSection({ navigate }) {
           </div>
 
           <div>
-            <form className="flex flex-col gap-2 sm:flex-row" onSubmit={submitStatus} noValidate>
-              <Input
-                value={kode}
-                onChange={(event) => {
-                  setKode(event.target.value.toUpperCase());
-                  if (error) setError('');
-                  if (result) setResult(null);
-                }}
-                className="h-11 font-mono uppercase tracking-wide"
-                placeholder="Masukkan kode tiket, mis. INF-261209-001"
-                aria-label="Kode tiket pesanan"
-                autoComplete="off"
-                spellCheck={false}
-              />
-              <Button
-                type="submit"
-                variant="specular"
-                className="h-11 shrink-0 px-5"
-                disabled={loading}
-              >
-                {loading ? (
-                  <Loader2 size={18} strokeWidth={1.75} className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <Search size={18} strokeWidth={1.75} aria-hidden="true" />
-                )}
-                {loading ? 'Memeriksa...' : 'Cek Status'}
-              </Button>
+            <form className="grid gap-2" onSubmit={submitStatus} noValidate>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  value={kode}
+                  onChange={(event) => {
+                    const parsed = parseTicketLookupInput(event.target.value);
+                    setKode(parsed.kode);
+                    if (error) setError('');
+                    if (result) setResult(null);
+                  }}
+                  className="h-11 font-mono uppercase tracking-wide"
+                  placeholder="Masukkan kode tiket, mis. INF-261209-001"
+                  aria-label="Kode tiket pesanan"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <Button
+                  type="submit"
+                  variant="specular"
+                  className="h-11 shrink-0 px-5"
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <Loader2 size={18} strokeWidth={1.75} className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Search size={18} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  {loading ? 'Memeriksa...' : 'Cek Status'}
+                </Button>
+              </div>
+              <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                Kode tiket tertera pada email pesanan dan halaman tiket setelah pemesanan.
+              </p>
             </form>
 
             {error ? (
@@ -176,7 +187,7 @@ export default function CekStatusSection({ navigate }) {
 
                 <Button asChild variant="outline" size="sm" className="mt-4">
                   <a
-                    href={`/tiket?kode=${encodeURIComponent(result.kode_pesanan)}`}
+                    href={activeTicketHref}
                     onClick={(event) => openTicket(event, result.kode_pesanan)}
                   >
                     Lihat Detail Tiket →

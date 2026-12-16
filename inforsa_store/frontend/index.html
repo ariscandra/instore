@@ -5,6 +5,10 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: http://localhost:5000 http://127.0.0.1:5000 https:; connect-src 'self' http://localhost:5000 http://127.0.0.1:5000 ws://localhost:5173 ws://127.0.0.1:5173 https:; object-src 'none'; base-uri 'self'; form-action 'self';"
+    />
+    <meta
       name="description"
       content="INFORSA STORE: pesan konveksi dan appointment servis di Fakultas Teknik Universitas Mulawarman."
     />
@@ -25,20 +29,7 @@
       rel="stylesheet"
     />
     <title>INFORSA STORE: Servis dan Konveksi</title>
-    <script>
-      (function () {
-        try {
-          var stored = localStorage.getItem('inforsa_theme');
-          if (!stored) stored = localStorage.getItem('tema');
-          if (stored === 'light') {
-            document.documentElement.setAttribute('data-theme', 'light');
-          } else {
-            document.documentElement.classList.add('dark');
-            document.documentElement.setAttribute('data-theme', 'dark');
-          }
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

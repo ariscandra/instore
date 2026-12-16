@@ -47,11 +47,31 @@ export function clearAdminSession() {
 
 export function getAssetUrl(value) {
   if (!value) return '';
-  if (/^https?:\/\//i.test(value)) return value;
+  let resolved;
+  if (/^https?:\/\//i.test(value)) {
+    resolved = value;
+  } else {
+    const base = api.defaults.baseURL || '';
+    const origin = base.replace(/\/api(?:\/v1)?\/?$/, '');
+    resolved = `${origin}${value.startsWith('/') ? '' : '/'}${value}`;
+  }
+  return resolved;
+}
 
-  const base = api.defaults.baseURL || '';
-  const origin = base.replace(/\/api(?:\/v1)?\/?$/, '');
-  return `${origin}${value.startsWith('/') ? '' : '/'}${value}`;
+export function parseTicketLookupInput(rawValue) {
+  const raw = String(rawValue ?? '').trim();
+  if (raw.includes('?') || /^https?:\/\//i.test(raw)) {
+    try {
+      const url = /^https?:\/\//i.test(raw)
+        ? new URL(raw)
+        : new URL(raw, 'https://placeholder.local');
+      const kode = String(url.searchParams.get('kode') || '').trim().toUpperCase();
+      if (kode) return { kode };
+    } catch {
+      // Abaikan URL tidak valid dan gunakan input apa adanya.
+    }
+  }
+  return { kode: raw.toUpperCase() };
 }
 
 export function getAdminSession() {
