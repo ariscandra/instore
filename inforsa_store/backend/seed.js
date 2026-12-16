@@ -289,13 +289,18 @@ async function insertTeknisi(client, rows) {
 }
 
 async function insertSlot(client, rows) {
-  for (const row of rows) {
-    await client.query(
-      `INSERT INTO slot_jadwal (id_slot, tanggal, jam_mulai, id_teknisi, status_slot)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [row.id_slot, row.tanggal, row.jam_mulai, row.id_teknisi, row.status_slot || 'Tersedia'],
-    );
-  }
+  if (!rows.length) return;
+  const values = [];
+  const placeholders = rows.map((row, idx) => {
+    const base = idx * 5;
+    values.push(row.id_slot, row.tanggal, row.jam_mulai, row.id_teknisi, row.status_slot || 'Tersedia');
+    return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5})`;
+  });
+  await client.query(
+    `INSERT INTO slot_jadwal (id_slot, tanggal, jam_mulai, id_teknisi, status_slot)
+     VALUES ${placeholders.join(', ')}`,
+    values,
+  );
 }
 
 const DEMO_DESIGN_FILES = [
