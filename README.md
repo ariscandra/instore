@@ -1,6 +1,5 @@
 <div align="center">
   <picture>
-    <img src="inforsa_store/frontend/public/assets/logo-inforsa-light.png" alt="Logo INFORSA STORE" width="320" />
     <img width="1778" alt="logo instore" src="https://github.com/user-attachments/assets/af6a48f2-45c2-44d0-8c20-3f94593e73db" />
   </picture>
 
