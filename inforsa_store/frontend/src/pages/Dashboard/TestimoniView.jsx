@@ -219,6 +219,10 @@ function UlasanCard({ item, busy, onApprove, onHide, onSave, onDelete }) {
 
 function DokumentasiCard({ item, busy, onApprove, onHide, onSave, onDelete }) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [item.foto_url]);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({
     judul: item.judul,

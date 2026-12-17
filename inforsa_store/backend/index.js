@@ -244,11 +244,68 @@ const PUBLIC_UPLOAD_DIRS = new Map([
   ['qris', UPLOAD_QRIS_DIR],
   ['testimoni', UPLOAD_TESTIMONI_DIR],
 ]);
+const PROTECTED_UPLOAD_DIRS = new Map([
+  ['bukti', UPLOAD_BUKTI_DIR],
+  ['desain', UPLOAD_DESAIN_DIR],
+  ['revisi', UPLOAD_REVISI_DIR],
+]);
+const ALL_UPLOAD_DIRS = new Map([...PUBLIC_UPLOAD_DIRS, ...PROTECTED_UPLOAD_DIRS]);
+const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 
-app.get('/uploads/:folder/:file', (req, res, next) => {
+// Persist runtime uploads in Postgres so every serverless instance serves the same file.
+// ponytail: BYTEA storage fits Neon's 512 MB free tier for capstone scale; swap to Vercel Blob if media exceeds ~300 MB.
+async function persistUploadedFile(folder, uploaded, queryable = pool) {
+  if (!uploaded?.path || !uploaded?.filename) return;
+  const data = await fs.promises.readFile(uploaded.path);
+  const mimeType = String(uploaded.mimetype || 'application/octet-stream').toLowerCase();
+  await queryable.query(
+    `INSERT INTO uploaded_files (folder, filename, mime_type, data)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (folder, filename) DO UPDATE
+       SET mime_type = EXCLUDED.mime_type,
+           data = EXCLUDED.data,
+           created_at = NOW()`,
+    [folder, uploaded.filename, mimeType, data],
+  );
+  if (process.env.VERCEL) {
+    fs.unlink(uploaded.path, () => {});
+  }
+}
+
+async function loadUploadedFile(folder, fileName) {
+  await ensureSchema();
+  const res = await pool.query(
+    'SELECT mime_type, data FROM uploaded_files WHERE folder = $1 AND filename = $2',
+    [folder, fileName],
+  );
+  return res.rows[0] || null;
+}
+
+function deleteUploadedFile(folder, fileName) {
+  if (!folder || !fileName) return;
+  const safeName = path.basename(fileName);
+  const baseDir = ALL_UPLOAD_DIRS.get(folder);
+  if (baseDir) {
+    fs.unlink(path.join(baseDir, safeName), () => {});
+  }
+  pool
+    .query('DELETE FROM uploaded_files WHERE folder = $1 AND filename = $2', [folder, safeName])
+    .catch((err) => console.error('[UploadDelete]', err?.message || err));
+}
+
+function isStaffAuthorizedForLane(user, jenisLayanan) {
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  if (user.role === 'teknisi') return jenisLayanan === 'Servis';
+  if (user.role === 'konveksi') return jenisLayanan === 'Konveksi';
+  return false;
+}
+
+app.get(['/uploads/:folder/:file', '/api/v1/uploads/:folder/:file'], async (req, res, next) => {
   const folder = String(req.params.folder || '').trim();
-  const baseDir = PUBLIC_UPLOAD_DIRS.get(folder);
-  if (!baseDir) return next();
+  const isPublic = PUBLIC_UPLOAD_DIRS.has(folder);
+  const isProtected = PROTECTED_UPLOAD_DIRS.has(folder);
+  if (!isPublic && !isProtected) return next();
 
   const fileName = String(req.params.file || '');
   if (folder === 'qris' && fileName === 'qris-placeholder.svg') {
@@ -259,69 +316,48 @@ app.get('/uploads/:folder/:file', (req, res, next) => {
   if (!/^[a-zA-Z0-9._-]+$/.test(fileName) || path.basename(fileName) !== fileName) {
     return sendError(res, 404, 'File tidak ditemukan.');
   }
-  const resolvedPath = path.resolve(baseDir, fileName);
-  if (!resolvedPath.startsWith(`${path.resolve(baseDir)}${path.sep}`)) {
-    return sendError(res, 404, 'File tidak ditemukan.');
-  }
-  return res.sendFile(resolvedPath, (err) => {
-    if (err && !res.headersSent) {
-      return sendError(res, 404, 'File tidak ditemukan.');
+
+  const ext = path.extname(fileName).toLowerCase();
+  const setResponseHeaders = (mimeType) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (isPublic) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (!IMAGE_EXTENSIONS.has(ext)) {
+        res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      }
     }
-  });
-});
-
-app.use('/uploads/qris', express.static(UPLOAD_QRIS_DIR));
-app.use('/uploads/testimoni', express.static(UPLOAD_TESTIMONI_DIR));
-
-const PROTECTED_UPLOAD_DIRS = new Map([
-  ['bukti', UPLOAD_BUKTI_DIR],
-  ['desain', UPLOAD_DESAIN_DIR],
-  ['revisi', UPLOAD_REVISI_DIR],
-]);
-const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
-
-function isStaffAuthorizedForLane(user, jenisLayanan) {
-  if (!user) return false;
-  if (user.role === 'admin') return true;
-  if (user.role === 'teknisi') return jenisLayanan === 'Servis';
-  if (user.role === 'konveksi') return jenisLayanan === 'Konveksi';
-  return false;
-}
-
-app.get('/uploads/:folder/:file', async (req, res, next) => {
-  const folder = String(req.params.folder || '').trim();
-  const baseDir = PROTECTED_UPLOAD_DIRS.get(folder);
-  if (!baseDir) return next();
-
-  const fileName = String(req.params.file || '');
-  if (!/^[a-zA-Z0-9._-]+$/.test(fileName) || path.basename(fileName) !== fileName) {
-    return sendError(res, 404, 'File tidak ditemukan.');
-  }
-
-  const resolvedPath = path.resolve(baseDir, fileName);
-  if (!resolvedPath.startsWith(`${path.resolve(baseDir)}${path.sep}`)) {
-    return sendError(res, 404, 'File tidak ditemukan.');
-  }
+    if (mimeType) res.setHeader('Content-Type', mimeType);
+  };
 
   try {
+    const stored = await loadUploadedFile(folder, fileName);
+    if (stored?.data) {
+      setResponseHeaders(stored.mime_type);
+      return res.send(stored.data);
+    }
+
+    const baseDir = ALL_UPLOAD_DIRS.get(folder);
+    const resolvedPath = path.resolve(baseDir, fileName);
+    if (!resolvedPath.startsWith(`${path.resolve(baseDir)}${path.sep}`)) {
+      return sendError(res, 404, 'File tidak ditemukan.');
+    }
     const stat = await fs.promises.stat(resolvedPath).catch(() => null);
     if (!stat || !stat.isFile()) {
       return sendError(res, 404, 'File tidak ditemukan.');
     }
 
-    const ext = path.extname(fileName).toLowerCase();
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, no-store');
-    if (!IMAGE_EXTENSIONS.has(ext)) {
-      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-    }
-
+    setResponseHeaders(null);
     return res.sendFile(resolvedPath);
   } catch (err) {
-    console.error('[ProtectedUpload]', err?.message || err);
+    console.error('[UploadServe]', err?.message || err);
     return sendError(res, 500, 'Terjadi kesalahan pada server. Silakan coba lagi.');
   }
 });
+
+app.use('/uploads/qris', express.static(UPLOAD_QRIS_DIR));
+app.use('/uploads/testimoni', express.static(UPLOAD_TESTIMONI_DIR));
 
 function createRateLimiter({ windowMs, max, message, standardHeaders = true, legacyHeaders = false }) {
   const buckets = new Map();
@@ -565,6 +601,15 @@ function ensureSchema() {
         ALTER TABLE dokumentasi_testimoni ALTER COLUMN kode_pesanan TYPE VARCHAR(32);
         ALTER TABLE ulasan_pelanggan ALTER COLUMN kode_pesanan TYPE VARCHAR(32);
 
+        CREATE TABLE IF NOT EXISTS uploaded_files (
+          folder VARCHAR(24) NOT NULL,
+          filename VARCHAR(180) NOT NULL,
+          mime_type VARCHAR(100) NOT NULL DEFAULT 'application/octet-stream',
+          data BYTEA NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (folder, filename)
+        );
+
         CREATE INDEX IF NOT EXISTS idx_dokumentasi_status ON dokumentasi_testimoni (status, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_ulasan_status ON ulasan_pelanggan (status, created_at DESC);
 
@@ -746,13 +791,29 @@ function sendServerError(res, err, context = 'Server') {
   });
 }
 
+let vercelWaitUntil = null;
+try {
+  ({ waitUntil: vercelWaitUntil } = require('@vercel/functions'));
+} catch {
+  vercelWaitUntil = null;
+}
+
 // Side-effect non-kritis (email) tidak boleh membuat request gagal atau unhandled rejection.
+// Pada Vercel Functions, waitUntil menjaga proses tetap hidup sampai pengiriman SMTP selesai.
 function runInBackground(label, task) {
-  Promise.resolve()
+  const promise = Promise.resolve()
     .then(task)
     .catch((err) => {
       console.error(`[Background:${label}]`, err?.message || err);
     });
+  if (typeof vercelWaitUntil === 'function') {
+    try {
+      vercelWaitUntil(promise);
+    } catch {
+      // Abaikan di luar konteks request Vercel.
+    }
+  }
+  return promise;
 }
 
 function normalizeNama(value) {
@@ -1705,6 +1766,7 @@ app.post('/api/v1/dokumentasi', authMiddleware, uploadTestimoni.single('foto'), 
     }
 
     const fotoUrl = `/uploads/testimoni/${uploaded.filename}`;
+    await persistUploadedFile('testimoni', uploaded, client);
     const status = role === 'admin' ? 'approved' : 'pending';
     const result = await client.query(
       `INSERT INTO dokumentasi_testimoni
@@ -1816,6 +1878,9 @@ app.patch(
         return sendError(res, 400, 'Status dokumentasi tidak valid.');
       }
 
+      if (uploaded) {
+        await persistUploadedFile('testimoni', uploaded);
+      }
       const fotoUrl = uploaded ? `/uploads/testimoni/${uploaded.filename}` : current.foto_url;
       const result = await pool.query(
         `UPDATE dokumentasi_testimoni
@@ -1829,7 +1894,7 @@ app.patch(
       );
 
       if (uploaded && current.foto_url && current.foto_url.startsWith('/uploads/testimoni/')) {
-        fs.unlink(path.join(UPLOAD_TESTIMONI_DIR, path.basename(current.foto_url)), () => {});
+        deleteUploadedFile('testimoni', path.basename(current.foto_url));
       }
 
       const updated = result.rows[0];
@@ -1860,8 +1925,7 @@ app.delete('/api/v1/dokumentasi/:id', authMiddleware, requireRole('admin'), asyn
 
     const fotoUrl = result.rows[0].foto_url;
     if (fotoUrl && fotoUrl.startsWith('/uploads/testimoni/')) {
-      const fileName = path.basename(fotoUrl);
-      fs.unlink(path.join(UPLOAD_TESTIMONI_DIR, fileName), () => {});
+      deleteUploadedFile('testimoni', path.basename(fotoUrl));
     }
 
     res.json({ id, removed: true });
@@ -2403,6 +2467,10 @@ app.post('/api/v1/pesanan', orderRateLimit, uploadDesain.single('file_desain'), 
       throw new Error('Gagal membuat kode pesanan unik.');
     }
 
+    if (uploadedFile) {
+      await persistUploadedFile('desain', uploadedFile, client);
+    }
+
     const detail = await getPesananByKode(kodePesanan, client);
     await client.query('COMMIT');
     keepUploaded = true;
@@ -2568,6 +2636,8 @@ app.patch(
           [fileUrl, kodePesanan],
         );
       }
+
+      await persistUploadedFile('revisi', uploadedFile, client);
 
       const detail = await getPesananByKode(kodePesanan, client);
       await client.query('COMMIT');
@@ -2935,6 +3005,7 @@ app.post(
       }
 
       const buktiUrl = `/uploads/bukti/${uploadedFile.filename}`;
+      await persistUploadedFile('bukti', uploadedFile, client);
       await client.query(
         `UPDATE pesanan
          SET jumlah_dibayar = $1,
@@ -3058,6 +3129,13 @@ app.post(
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 300);
+      const prevQrisRes = uploadedFile
+        ? await pool.query("SELECT qris_url FROM pengaturan_toko WHERE id_pengaturan = 'utama'")
+        : null;
+      const prevQrisUrl = prevQrisRes?.rows?.[0]?.qris_url || null;
+      if (uploadedFile) {
+        await persistUploadedFile('qris', uploadedFile);
+      }
       const qrisUrl = uploadedFile ? `/uploads/qris/${uploadedFile.filename}` : null;
 
       await pool.query(
@@ -3070,6 +3148,10 @@ app.post(
            updated_at = NOW()`,
         [qrisUrl, namaMerchant, rekening || null],
       );
+
+      if (uploadedFile && prevQrisUrl && prevQrisUrl.startsWith('/uploads/qris/') && prevQrisUrl !== qrisUrl) {
+        deleteUploadedFile('qris', path.basename(prevQrisUrl));
+      }
 
       res.json(await getQrisSettings());
     } catch (err) {

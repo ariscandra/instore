@@ -120,6 +120,10 @@ function TestimoniPhoto({ item, wide = false }) {
   const [failed, setFailed] = useState(false);
   const Icon = item.icon;
 
+  useEffect(() => {
+    setFailed(false);
+  }, [item.image]);
+
   return (
     <div
       className={cn(

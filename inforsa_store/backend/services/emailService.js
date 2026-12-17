@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const pool = require('../db');
 const { generateOrderConfirmation } = require('./aiService');
 
 let nodemailer = null;
@@ -44,6 +45,9 @@ function getTransporter() {
     port,
     secure: secureSetting ? ['true', '1', 'yes'].includes(secureSetting) : port === 465,
     auth: { user, pass },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     tls: {
       rejectUnauthorized: process.env.SMTP_TLS_REJECT_UNAUTHORIZED !== 'false',
     },
@@ -312,12 +316,32 @@ function renderPlainText({ title, intro = '', rows = [], paragraphs = [], action
   return lines.join('\n');
 }
 
-function localQrisAttachment(qris) {
+async function loadQrisAttachment(qris) {
   if (qris?.qris_placeholder) return null;
   const qrisUrl = String(qris?.qris_url || '');
   if (!qrisUrl.startsWith('/uploads/')) return null;
 
-  const localPath = path.join(UPLOAD_ROOT, qrisUrl.replace(/^\/uploads\//, ''));
+  const rel = qrisUrl.replace(/^\/uploads\//, '');
+  const parts = rel.split('/');
+  if (parts.length === 2) {
+    try {
+      const res = await pool.query(
+        'SELECT filename, mime_type, data FROM uploaded_files WHERE folder = $1 AND filename = $2',
+        [parts[0], parts[1]],
+      );
+      if (res.rows.length > 0 && res.rows[0].data) {
+        return {
+          filename: res.rows[0].filename,
+          content: res.rows[0].data,
+          contentType: res.rows[0].mime_type || undefined,
+        };
+      }
+    } catch {
+      // Fall back to disk if uploaded_files is unavailable.
+    }
+  }
+
+  const localPath = path.join(UPLOAD_ROOT, rel);
   if (!fs.existsSync(localPath)) return null;
 
   return { filename: path.basename(localPath), path: localPath };
@@ -427,7 +451,7 @@ async function sendOrderConfirmed(order, { qris } = {}) {
     );
   }
 
-  const attachment = isKonveksi ? localQrisAttachment(qris) : null;
+  const attachment = isKonveksi ? await loadQrisAttachment(qris) : null;
   const title = `Pesanan ${order.kode_pesanan} dikonfirmasi`;
   const fallbackIntro = isKonveksi
     ? 'Pesanan konveksi Anda telah dikonfirmasi. Berikut rincian jadwal, estimasi pengerjaan, dan pembayaran DP.'
