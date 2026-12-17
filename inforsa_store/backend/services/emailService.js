@@ -102,7 +102,8 @@ async function sendMail(options) {
   }
 
   try {
-    await transport.sendMail({ from: fromAddress(), ...options });
+    const info = await transport.sendMail({ from: fromAddress(), ...options });
+    console.info('[EmailService]', `Terkirim ke ${options.to} (${info?.messageId || 'ok'})`);
     return { ok: true, error: '' };
   } catch (error) {
     console.error(
