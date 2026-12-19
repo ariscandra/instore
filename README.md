@@ -306,6 +306,23 @@ VITE_API_URL=http://localhost:5000/api/v1
 
 ---
 
+## Data Science
+
+Data dummy, notebook analisis, dan dataset intent chatbot dikelola oleh tim Data Science dan tersedia di Google Drive:
+
+**[Folder Hasil Kerja Data Science](https://drive.google.com/drive/folders/1Hv5CKRy_LaWll_A3vspE4hNzj-UQXLm9?usp=drive_link)**
+
+| Isi | Keterangan |
+| :--- | :--- |
+| Data dummy (Excel dan CSV) | Layanan, teknisi, slot jadwal, dan pesanan. Seluruhnya dummy, kecuali nama dan harga layanan servis yang mengacu pada data UMKM |
+| Notebook analisis | Data wrangling, EDA, visualisasi, dan kesimpulan |
+| Dataset intent chatbot | Kalimat pertanyaan sintetis berlabel intent beserta notebook persiapan datanya |
+| Dokumentasi | README, kamus data, dan penjelasan pemakaian data |
+
+> Seluruh data di folder tersebut adalah data dummy atau sintetis dan bukan data operasional INFORSA STORE.
+
+---
+
 ## Tim Pengembang
 
 Dikembangkan oleh **Tim Capstone A26-CS251** pada program **ASAH 2026** bekerja sama dengan **INFORSA Universitas Mulawarman**.
