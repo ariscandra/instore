@@ -38,6 +38,7 @@ const COLUMNS_SERVIS = [
   { key: 'Menunggu Konfirmasi', title: 'Menunggu Konfirmasi' },
   { key: 'Diproses', title: 'Diproses' },
   { key: 'Selesai', title: 'Selesai' },
+  { key: 'Ditolak', title: 'Ditolak' },
 ];
 
 const COLUMNS_KONVEKSI = [
@@ -45,6 +46,7 @@ const COLUMNS_KONVEKSI = [
   { key: 'Menunggu Pembayaran DP', title: 'Menunggu Pembayaran DP' },
   { key: 'Diproses', title: 'Diproses' },
   { key: 'Selesai', title: 'Selesai' },
+  { key: 'Ditolak', title: 'Ditolak' },
 ];
 
 function getOrderYearMonth(order) {
@@ -140,6 +142,15 @@ function nextStatus(order) {
   return status;
 }
 
+function needsDpCheck(order) {
+  return Boolean(
+    order &&
+      order.status === 'Menunggu Pembayaran DP' &&
+      order.bukti_dp_url &&
+      !order.dp_terverifikasi,
+  );
+}
+
 function dpBadge(order) {
   if (!order || order.status !== 'Menunggu Pembayaran DP') return null;
   if (order.bukti_dp_url && !order.dp_terverifikasi) {
@@ -162,14 +173,14 @@ function rencanaLine(order) {
   return null;
 }
 
-function BoardCard({ order, busy, showMoney, onOpen }) {
+function BoardCard({ order, busy, showMoney, onOpen, canDrag = true }) {
   const badge = dpBadge(order);
   const total = order?.harga_final_rp ?? order?.total_harga_rp;
 
   return (
     <article
       className="cursor-pointer rounded-xl border border-hairline bg-surface p-3 transition-colors hover:border-ink/30"
-      draggable
+      draggable={canDrag}
       role="button"
       tabIndex={0}
       onClick={() => onOpen(order)}
@@ -180,13 +191,21 @@ function BoardCard({ order, busy, showMoney, onOpen }) {
         }
       }}
       onDragStart={(event) => {
+        if (!canDrag) {
+          event.preventDefault();
+          return;
+        }
         event.dataTransfer.setData('text/plain', order?.kode_pesanan || '');
         event.dataTransfer.effectAllowed = 'move';
       }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-xs font-medium tabular-nums">{order?.kode_pesanan}</p>
-        <Badge variant="outline">{order?.status}</Badge>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <p className="whitespace-nowrap font-mono text-xs font-medium tabular-nums">
+          {order?.kode_pesanan}
+        </p>
+        <Badge variant="outline" className="shrink-0">
+          {order?.status}
+        </Badge>
       </div>
       <p className="mt-1.5 line-clamp-1 text-[0.9375rem] font-medium leading-snug">
         {order?.nama_customer}
@@ -222,6 +241,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
   const [searchQuery, setSearchQuery] = useState('');
   const [fieldFilter, setFieldFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('Semua');
+  const [dpOnly, setDpOnly] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState('all');
   const [isMonthOpen, setIsMonthOpen] = useState(false);
   const [calendarYear, setCalendarYear] = useState(() => new Date().getFullYear());
@@ -313,6 +333,13 @@ export default function BoardView({ scope, title, showMoney = false, role = null
     return servisOnly ? COLUMNS_SERVIS : COLUMNS_KONVEKSI;
   }, [scope, role, fieldFilter]);
 
+  const boardGridClass =
+    activeColumns.length >= 5
+      ? 'md:grid-cols-2 xl:grid-cols-5'
+      : activeColumns.length === 4
+        ? 'md:grid-cols-2 xl:grid-cols-4'
+        : 'md:grid-cols-2 xl:grid-cols-3';
+
   const monthsWithData = useMemo(() => {
     const set = new Set();
     for (const order of orders) {
@@ -369,6 +396,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
         const laneKey = order.jenis_layanan === 'Servis' ? 'servis' : 'konveksi';
         if (laneKey !== fieldFilter) return false;
       }
+      if (dpOnly && !needsDpCheck(order)) return false;
       if (selectedMonth !== 'all') {
         if (getOrderYearMonth(order) !== selectedMonth) return false;
       }
@@ -385,7 +413,27 @@ export default function BoardView({ scope, title, showMoney = false, role = null
       }
       return true;
     });
-  }, [orders, statusFilter, fieldFilter, selectedMonth, searchQuery]);
+  }, [orders, statusFilter, fieldFilter, selectedMonth, searchQuery, dpOnly]);
+
+  const filterMode = statusFilter !== 'Semua';
+  const canCheckDp = scope !== 'servis' && role !== 'teknisi';
+  const dpCheckCount = useMemo(() => orders.filter(needsDpCheck).length, [orders]);
+  const statusOrders = useMemo(
+    () =>
+      filterMode
+        ? visibleOrders
+            .filter((order) => order.status === statusFilter)
+            .sort((a, b) =>
+              String(a?.kode_pesanan || '').localeCompare(String(b?.kode_pesanan || '')),
+            )
+        : [],
+    [filterMode, visibleOrders, statusFilter],
+  );
+
+  function resetFilters() {
+    setStatusFilter('Semua');
+    setDpOnly(false);
+  }
 
   async function moveOrder(order, status, extra = {}) {
     const key = `${order.kode_pesanan}:${status}`;
@@ -740,7 +788,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
     for (const column of activeColumns) map.set(column.key, []);
     for (const order of visibleOrders) {
       if (!order) continue;
-      const column = map.get(order.status) || map.get('Menunggu Konfirmasi');
+      const column = map.get(order.status);
       if (!column) continue;
       column.push(order);
     }
@@ -1023,6 +1071,24 @@ export default function BoardView({ scope, title, showMoney = false, role = null
             </div>
           ) : null}
         </div>
+
+        {canCheckDp ? (
+          <button
+            type="button"
+            aria-pressed={dpOnly}
+            onClick={() => setDpOnly((active) => !active)}
+            className={cn(
+              'inline-flex h-10 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition-colors',
+              dpOnly
+                ? 'border-[var(--ink)]/40 bg-[var(--ink)]/[0.06] text-[var(--ink)]'
+                : 'border-[var(--hairline)] bg-[var(--backing)] text-[var(--text-muted)] hover:text-[var(--ink)]',
+            )}
+          >
+            <Upload className="h-4 w-4" aria-hidden="true" />
+            <span>Perlu Cek DP</span>
+            <span className="font-mono text-xs tabular-nums">{dpCheckCount}</span>
+          </button>
+        ) : null}
       </div>
 
       {loadError ? (
@@ -1048,12 +1114,7 @@ export default function BoardView({ scope, title, showMoney = false, role = null
       ) : null}
 
       {loading ? (
-        <div
-          className={cn(
-            'grid items-start gap-4 md:grid-cols-2',
-            activeColumns.length === 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-4',
-          )}
-        >
+        <div className={cn('grid items-start gap-4', boardGridClass)}>
           {activeColumns.map((column) => (
             <div key={column.key} className="rounded-2xl border border-hairline bg-canvas p-3">
               <div className="flex min-h-10 items-center justify-between gap-2 border-b border-hairline pb-2">
@@ -1066,13 +1127,48 @@ export default function BoardView({ scope, title, showMoney = false, role = null
             </div>
           ))}
         </div>
-      ) : (
-        <div
-          className={cn(
-            'grid items-start gap-4 md:grid-cols-2',
-            activeColumns.length === 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-4',
+      ) : filterMode ? (
+        <section aria-label={`Pesanan dengan status ${statusFilter}`}>
+          <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold tracking-tight">{statusFilter}</h2>
+              <p className="mt-0.5 text-sm text-muted">
+                {statusOrders.length} pesanan
+                {dpOnly ? ' · bukti DP perlu dicek' : ' · filter status aktif'}
+              </p>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
+              <RotateCw size={15} strokeWidth={1.75} aria-hidden="true" />
+              Kembali ke Semua Status
+            </Button>
+          </header>
+
+          {statusOrders.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-hairline bg-canvas px-4 py-10 text-center text-sm text-muted">
+              Tidak ada pesanan untuk filter ini.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {statusOrders.map((order) => (
+                <BoardCard
+                  key={order?.kode_pesanan}
+                  order={order}
+                  busy={actionKey.startsWith(`${order?.kode_pesanan || ''}:`)}
+                  showMoney={showMoney}
+                  onOpen={setDetailTarget}
+                  canDrag={false}
+                />
+              ))}
+            </div>
           )}
-        >
+
+          <p className="mt-3 text-xs leading-relaxed text-muted">
+            Seret-lepas kartu dinonaktifkan saat filter status aktif. Klik kartu untuk detail atau
+            pilih “Kembali ke Semua Status” untuk kembali ke papan Kanban.
+          </p>
+        </section>
+      ) : (
+        <div className={cn('grid items-start gap-4', boardGridClass)}>
           {columns.map(([status, columnOrders]) => (
             <section
               key={status}

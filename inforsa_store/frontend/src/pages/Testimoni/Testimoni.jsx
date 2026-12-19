@@ -239,12 +239,16 @@ export default function Testimoni({ navigate }) {
             dikerjakan di loket INFORSA STORE.
           </p>
 
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Button type="button" variant="specular" onClick={() => navigate('/servis')}>
-              Pesan Layanan
+          <div className="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+            <Button asChild variant="specular" className="sm:min-w-[10.5rem]">
+              <a href="/servis" onClick={(event) => go(event, '/servis')}>
+                <Laptop size={17} strokeWidth={1.75} aria-hidden="true" />
+                Lihat Servis
+              </a>
             </Button>
-            <Button asChild variant="outline">
+            <Button asChild variant="specular" className="sm:min-w-[10.5rem]">
               <a href="/konveksi" onClick={(event) => go(event, '/konveksi')}>
+                <Shirt size={17} strokeWidth={1.75} aria-hidden="true" />
                 Lihat Konveksi
               </a>
             </Button>

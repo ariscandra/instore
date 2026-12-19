@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import BrandLogo from '../BrandLogo';
-import { DEFAULT_STAFF_PATH, ROLE_LABEL, STAFF_MENU } from './staffConfig';
+import { ROLE_LABEL, STAFF_MENU } from './staffConfig';
 import { cn } from '../../lib/utils';
 
 const menuLinkClass = cn(
@@ -20,19 +20,19 @@ function SidebarContent({
   onClose,
 }) {
   const light = theme === 'light';
-  const defaultPath = DEFAULT_STAFF_PATH[role] || '/dashboard/ringkasan';
   const items = STAFF_MENU.filter((item) => item.roles.includes(role));
 
   return (
     <div className="flex min-h-full flex-col">
       <div className="flex items-center justify-between gap-2">
         <a
-          href={defaultPath}
-          className="inline-flex min-h-11 min-w-11 items-center rounded-xl no-underline"
-          aria-label="Beranda Dasbor Staf"
+          href="/"
+          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center rounded-xl no-underline opacity-100 transition-opacity duration-150 hover:opacity-80"
+          aria-label="Kembali ke Beranda INFORSA STORE"
+          title="Kembali ke Beranda"
           onClick={(event) => {
             event.preventDefault();
-            navigate(defaultPath);
+            navigate('/');
             onClose?.();
           }}
         >
@@ -120,7 +120,6 @@ export default function DashboardSidebar({
   setDrawerOpen,
 }) {
   const light = theme === 'light';
-  const defaultPath = DEFAULT_STAFF_PATH[role] || '/dashboard/ringkasan';
 
   useEffect(() => {
     if (!drawerOpen) return undefined;
@@ -136,12 +135,13 @@ export default function DashboardSidebar({
       <header className="sticky top-0 z-30 border-b border-hairline bg-canvas lg:hidden">
         <div className="mx-auto flex min-h-16 w-[min(100%-2rem,80rem)] items-center justify-between gap-3">
           <a
-            href={defaultPath}
-            className="inline-flex min-h-11 min-w-11 items-center rounded-xl no-underline"
-            aria-label="Dasbor Staf INFORSA STORE"
+            href="/"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center rounded-xl no-underline opacity-100 transition-opacity duration-150 hover:opacity-80"
+            aria-label="Kembali ke Beranda INFORSA STORE"
+            title="Kembali ke Beranda"
             onClick={(event) => {
               event.preventDefault();
-              navigate(defaultPath);
+              navigate('/');
             }}
           >
             <BrandLogo variant="full" className="h-8" />

@@ -1,278 +1,312 @@
-# INFORSA STORE
-![Logo INFORSA STORE](inforsa_store/frontend/public/logo-inforsa-store.jpg)
+<div align="center">
+  <picture>
+    <img width="1778" alt="logo instore" src="https://github.com/user-attachments/assets/af6a48f2-45c2-44d0-8c20-3f94593e73db" />
+  </picture>
 
-## Platform Layanan Servis Perangkat dan Konveksi Fakultas Teknik, Universitas Mulawarman
+  <h1>INFORSA STORE (<code>INSTORE</code>)</h1>
 
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-336791?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/) [![Express.js](https://img.shields.io/badge/Express.js-404D2D?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/) [![React](https://img.shields.io/badge/React-61DAFB?style=for-the-badge&logo=react&logoColor=white)](https://react.dev/) [![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/) [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/) [![Node.js](https://img.shields.io/badge/Node.js-6DA55F?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/) [![JWT RBAC](https://img.shields.io/badge/JWT_RBAC-000000?style=for-the-badge&logo=jsonwebtoken&logoColor=white)](https://jwt.io/)
+  <p>
+    <a href="https://github.com/ariscandra/instore">
+      <img src="https://readme-typing-svg.demolab.com?font=Schibsted+Grotesk&weight=600&size=18&pause=1200&color=6366F1&center=true&vCenter=true&width=680&lines=Platform+Pemesanan+Konveksi+%26+Servis+Perangkat;Asisten+AI+Terintegrasi+dengan+FastAPI+%26+Gemini;Pelacakan+Tiket+Real-Time+%26+Notifikasi+Email+Otomatis" alt="Typing Animation" />
+    </a>
+  </p>
 
-## Tentang Proyek
+  <p>
+    <img src="https://img.shields.io/github/last-commit/ariscandra/instore/main?style=flat-square&logo=github&label=Last%20Update" alt="Last Commit" />
+    <img src="https://img.shields.io/github/repo-size/ariscandra/instore?style=flat-square&label=Repo%20Size" alt="Repo Size" />
+    <img src="https://img.shields.io/website?url=https%3A%2F%2Finforsastore.my.id&style=flat-square&up_message=Online&down_message=Standby&label=Live%20App" alt="Live Status" />
+  </p>
 
-INFORSA STORE adalah aplikasi pemesanan layanan **Servis** (laptop, komputer, dan HP) dan **Konveksi** (organisasi dan event) untuk Fakultas Teknik, Universitas Mulawarman. Setiap pesanan mendapat kode tiket `INF-YYMMDD-XXX`, dapat dilacak secara publik, dan dikelola staf melalui dasbor berbasis peran.
+  <p>
+    <img src="https://img.shields.io/badge/Node.js-18%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" />
+    <img src="https://img.shields.io/badge/Express-REST%20API-000000?style=flat-square&logo=express&logoColor=white" alt="Express" />
+    <img src="https://img.shields.io/badge/React-Vite-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React" />
+    <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
+    <img src="https://img.shields.io/badge/FastAPI-AI%20Service-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
+    <img src="https://img.shields.io/badge/PostgreSQL-14%2B-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+    <img src="https://img.shields.io/badge/Capstone-ASAH%202026%20%7C%20A26--CS251-6366F1?style=flat-square" alt="Capstone" />
+  </p>
+</div>
 
-Aplikasi mencakup kalkulasi harga konveksi, pembayaran DP QRIS, verifikasi bukti pembayaran, dokumentasi pengerjaan, serta ulasan pelanggan yang hanya dapat dikirim setelah pesanan selesai.
+---
+
+**INFORSA STORE (`instore`)** adalah platform web manajemen pemesanan, penjadwalan layanan, dan operasional berbasis AI untuk unit usaha kewirausahaan **INFORSA** (*Information System Association*, Universitas Mulawarman). Aplikasi ini menghubungkan pelanggan dan tim operasional dalam mengelola dua lini layanan utama: **Konveksi** (PDH, lanyard, merchandise organisasi) dan **Servis Perangkat** (instalasi sistem, perawatan, perakitan PC, serta perbaikan perangkat keras).
+
+---
+
+## Daftar Isi
+
+- [Fitur Utama](#fitur-utama)
+- [Arsitektur Sistem](#arsitektur-sistem)
+- [Tech Stack](#tech-stack)
+- [Struktur Direktori](#struktur-direktori)
+- [Panduan Instalasi Lokal](#panduan-instalasi-lokal)
+- [Konfigurasi Environment](#konfigurasi-environment)
+- [Referensi API Utama](#referensi-api-utama)
+- [Checklist Deployment Produksi](#checklist-deployment-produksi)
+- [Tim Pengembang](#tim-pengembang)
+
+---
 
 ## Fitur Utama
 
-### Pengguna publik
+### Sisi Pelanggan (Publik)
+- **Katalog Layanan & Estimasi Transparan:** Eksplorasi daftar layanan Konveksi (dilengkapi *size chart* interaktif) dan Servis Perangkat beserta estimasi biaya dan durasi pengerjaan.
+- **Pemesanan & Penjadwalan Slot Mandiri:** Formulir pemesanan terpadu dengan pemilihan jadwal sesi teknisi, unggah berkas desain (Konveksi), serta kalkulasi otomatis nominal *Down Payment* (DP).
+- **Pelacakan Tiket Berbasis Kode Acak (`INF-YYMMDD-XXXXXXXX`):** Pemantauan status pengerjaan secara *real-time*, unggah bukti transfer DP/pelunasan (QRIS), pengajuan revisi berkas (*resubmit*), hingga pengiriman ulasan publik.
+- **Asisten Virtual AI ("Tanya Admin"):** Chatbot interaktif yang membaca katalog dan harga terkini dari database secara langsung, dengan tampilan balasan terformat rapi (*Markdown rendering*).
+- **Notifikasi Email Otomatis:** Pengiriman bukti tiket pesanan dan pembaruan status ke email pelanggan dengan kalimat konfirmasi personal yang dihasilkan oleh AI.
 
-- Katalog Servis dengan kategori perangkat, estimasi harga, dan pilihan sesi kedatangan Pagi, Siang, atau Sore.
-- Katalog Konveksi dengan ukuran `S` sampai `XXXXL`, biaya tambahan jumbo `+Rp10.000` per kenaikan `X` di atas `XL`, tabel ukuran `A` sampai `F`, dan unggah file desain.
-- Harga dasar PDH per potong: `American Drill` Rp135.000 dan `Japanese Drill` Rp150.000.
-- Pelacakan tiket `INF-YYMMDD-XXX` dengan status `Menunggu Konfirmasi`, `Menunggu Pembayaran DP`, `Diproses`, `Selesai`, atau `Ditolak`.
-- Unggah bukti transfer DP 50% untuk pesanan Konveksi, maksimal 5 MB dengan format JPG, PNG, atau WEBP.
-- Pengiriman ulasan setelah pesanan berstatus `Selesai`, lalu ditampilkan di halaman Testimoni.
-- Galeri dokumentasi pengerjaan, halaman kebijakan privasi, syarat dan ketentuan, serta pusat bantuan.
+### Sisi Staf & Operasional (Dashboard)
+- **Kanban Board & Manajemen Status:** Pengelolaan alur pesanan (`Menunggu Konfirmasi` → `Menunggu Pembayaran DP` → `Diproses` → `Selesai` / `Ditolak`) beserta penugasan teknisi dan penyesuaian harga final.
+- **Kontrol Akses Berbasis Peran (RBAC):** Pemisahan hak akses untuk peran `admin`, `konveksi`, dan `servis`.
+- **Manajemen Testimoni, Dokumentasi & Akun:** Moderasi ulasan pelanggan, pengelolaan galeri dokumentasi pengerjaan, ringkasan analitik pesanan, serta manajemen akun staf.
 
-### Dasbor staf
+### Keamanan & Keandalan (*Security Hardening*)
+- **Arsitektur AI *Graceful Fallback*:** Rantai penyedia AI berlapis (**FastAPI Gemini 3.1 Flash-Lite → Groq → Template Statis**) dengan batas waktu ketat (*timeout*) sehingga layanan chat dan *checkout* tetap berjalan normal meskipun layanan AI sedang tidak aktif.
+- **Proteksi API & Unggahan Berkas:** Validasi *magic bytes* pada seluruh unggahan gambar/desain, pembatasan laju permintaan (*rate limiting*), sanitasi riwayat percakapan untuk mencegah *history injection*, *Content Security Policy* (CSP), serta kode tiket acak kriptografis non-sekuensial.
 
-- **Admin:** ringkasan operasional, papan status pesanan, verifikasi bukti DP, pengaturan QRIS dan rekening alternatif, moderasi ulasan dan dokumentasi, serta pengelolaan akun staf.
-- **Teknisi:** antrean Servis, konfirmasi jadwal kedatangan, estimasi hari pengerjaan, dan penyelesaian pesanan. Pesanan Servis harus memiliki dokumentasi pengerjaan sebelum ditandai `Selesai`.
-- **Konveksi:** antrean produksi, tagihan DP otomatis `ceil(total × 50%)`, verifikasi pembayaran, dan pembaruan status sampai `Selesai`.
+<details>
+<summary><strong>Lihat Preview Antarmuka Aplikasi (Demo GIF)</strong></summary>
+<br />
+<div align="center">
+  <img src="inforsa_store/frontend/public/assets/demo-instore.gif" alt="Preview Demo INFORSA STORE" width="760" />
+</div>
+</details>
 
-## Arsitektur dan Struktur Direktori
+---
+
+## Arsitektur Sistem
+
+Frontend hanya berkomunikasi dengan **Backend Express** (`/api/v1`). Backend Express bertanggung jawab penuh atas autentikasi, transaksi **PostgreSQL**, penyimpanan berkas, pengiriman email SMTP, serta orkestrasi permintaan ke layanan mikro **FastAPI** yang bersifat *stateless*.
+
+```mermaid
+flowchart LR
+    Client["Frontend<br/>(React + Vite :5173)"] <-->|REST JSON /api/v1| Express["Backend Utama<br/>(Node.js + Express :5000)"]
+    Express <-->|SQL Queries| DB[("PostgreSQL :5432")]
+    Express <-->|POST /predict &<br/>POST /order-confirmation| FastAPI["AI Microservice<br/>(Python FastAPI :8000)"]
+    FastAPI <-->|Google GenAI SDK| Gemini["Gemini 3.1 Flash-Lite"]
+    Express -.->|Graceful Fallback| Groq["Groq / Template Statis"]
+    Express -->|SMTP| Mail["Email Pelanggan"]
+```
+
+---
+
+## Tech Stack
+
+| Layer | Teknologi | Keterangan |
+| :--- | :--- | :--- |
+| **Frontend** | React, Vite, Tailwind CSS, `react-markdown`, Lucide Icons | Antarmuka pelanggan, pelacakan tiket, chatbot, dan dashboard staf |
+| **Backend Utama** | Node.js, Express, `pg`, `jsonwebtoken`, `bcryptjs`, `multer`, `nodemailer` | REST API, otorisasi RBAC, upload handler, SMTP, dan adaptor AI |
+| **AI Service** | Python 3.10+, FastAPI, Uvicorn, Pydantic, `google-genai` | Layanan pemrosesan bahasa alami untuk chatbot dan *order confirmation* |
+| **Database** | PostgreSQL 14+ | Penyimpanan data layanan, pesanan, jadwal slot, teknisi, ulasan, dan akun staf |
+
+---
+
+## Struktur Direktori
 
 ```text
 instore/
 ├── README.md
 └── inforsa_store/
-    ├── backend/
-    │   ├── index.js              # Aplikasi Express, route API, dan konfigurasi upload
-    │   ├── db.js                 # Koneksi PostgreSQL dari variabel lingkungan
-    │   ├── seed.js               # Pembuat skema dan pengisi data master serta 50 pesanan demo
-    │   ├── seed-pesanan.js       # Pengganti isi pesanan tanpa menghapus data master
-    │   ├── migrate.js            # Pembaruan skema untuk database yang sudah ada
-    │   ├── database.sql          # Referensi skema dan data awal
-    │   ├── testimoniDefaults.js  # Dokumentasi dan ulasan awal
+    ├── ai_service/                 # Layanan mikro Python FastAPI (port 8000)
+    │   ├── app/
+    │   │   ├── main.py             # Endpoint /health, /predict, /order-confirmation
+    │   │   └── schemas.py          # Validasi skema request/response Pydantic
+    │   ├── .env.example
+    │   └── requirements.txt
+    ├── backend/                    # Server utama Express + PostgreSQL (port 5000)
     │   ├── services/
-    │   │   └── aiService.js      # Adapter Groq/Gemini/Custom AI dan fallback FAQ
-    │   ├── data/                 # CSV layanan, teknisi, slot, dan pesanan lama
-    │   ├── uploads/              # desain, bukti, qris, dan testimoni
-    │   └── .env.example          # Contoh konfigurasi backend
-    └── frontend/
-        ├── index.html            # HTML utama, metadata SEO, dan Open Graph
-        ├── vite.config.js        # Konfigurasi Vite dan plugin Tailwind
-        ├── public/               # Logo, aset portfolio, robots.txt, sitemap.xml
+    │   │   ├── aiService.js        # Adaptor HTTP FastAPI + fallback Groq/statis
+    │   │   └── emailService.js     # Pengirim email notifikasi + integrasi konfirmasi AI
+    │   ├── utils/
+    │   │   └── emailValidator.js   # Validasi sintaks & DNS MX email
+    │   ├── database.sql            # Skema DDL PostgreSQL
+    │   ├── index.js                # Entry point & routing REST API /api/v1
+    │   ├── migrate.js              # Skrip migrasi tabel & akun default
+    │   ├── seed.js                 # Skrip pengisian data awal katalog & slot
+    │   └── .env.example
+    └── frontend/                   # Aplikasi web React + Vite (port 5173)
+        ├── public/assets/          # Aset logo gelap/terang aplikasi
         ├── src/
-        │   ├── App.jsx           # Routing dan judul halaman
-        │   ├── api.js            # Klien Axios dan helper error
-        │   ├── components/       # Navbar, footer, dialog ukuran, dan komponen UI
-        │   ├── data/             # Katalog Servis dan Konveksi
-        │   ├── hooks/            # Hook tema
-        │   ├── lib/              # Format Rupiah, ukuran file, dan utilitas lain
-        │   └── pages/            # Home, Katalog, OrderForm, Tiket, Testimoni, Legal, Masuk, Obrolan, Dashboard
-        └── .env.example          # Contoh konfigurasi frontend
+        │   ├── components/         # Komponen UI, HelpCenterPanel (Chatbot), CekStatusSection
+        │   ├── pages/              # Home, Katalog, OrderForm, Tiket, Masuk, Dashboard
+        │   └── api.js              # HTTP client terpusat ke Express
+        └── .env.example
 ```
 
-## Ringkasan Endpoint API
+---
 
-Semua endpoint memakai prefiks `/api/v1`.
-
-| Kelompok | Metode | Path | Akses |
-| :--- | :--- | :--- | :--- |
-| Health | `GET` | `/health` | Publik |
-| Auth | `POST` | `/auth/login` | Publik, maksimal 10 percobaan per 15 menit per IP |
-| Auth | `GET` | `/auth/me` | Staf ter-autentikasi |
-| Layanan | `GET` | `/layanan` | Publik |
-| Pesanan | `POST` | `/pesanan` | Publik, maksimal 8 pesanan per 10 menit per IP |
-| Pesanan | `GET` | `/pesanan` | Staf ter-autentikasi, data dibatasi sesuai peran |
-| Pesanan | `GET` | `/pesanan/:kode` | Publik untuk cek status tiket |
-| Pesanan | `PATCH` | `/pesanan/:kode` | Staf ter-autentikasi, teknisi hanya Servis dan konveksi hanya Konveksi |
-| Pembayaran | `POST` | `/pesanan/:kode/pembayaran` | Publik untuk pesanan Konveksi berstatus `Menunggu Pembayaran DP` |
-| Pembayaran | `PATCH` | `/pesanan/:kode/pembayaran` | Admin untuk verifikasi atau penolakan DP |
-| Ulasan | `GET` | `/ulasan` | Publik |
-| Ulasan | `POST` | `/ulasan` | Publik, hanya untuk pesanan berstatus `Selesai` |
-| Ulasan | `PATCH`, `DELETE` | `/ulasan/:id` | Admin |
-| Dokumentasi | `GET` | `/dokumentasi` | Publik, admin dapat meminta semua status |
-| Dokumentasi | `POST` | `/dokumentasi` | Admin, teknisi, dan konveksi |
-| Dokumentasi | `PATCH` | `/dokumentasi/:id` | Admin semua data, teknisi dan konveksi hanya miliknya |
-| Dokumentasi | `DELETE` | `/dokumentasi/:id` | Admin |
-| QRIS | `GET` | `/pengaturan/qris` | Publik |
-| QRIS | `POST` | `/pengaturan/qris` | Admin |
-| Statistik | `GET` | `/statistik/ringkasan` | Admin |
-| Pengguna | `GET`, `POST` | `/users` | Admin |
-| Pengguna | `PATCH` | `/users/:id/password` | Admin |
-| Pengguna | `DELETE` | `/users/:id` | Admin |
-| Chat | `POST` | `/chat` | Publik, memakai jawaban FAQ dari data layanan dan toko |
-
-## Keamanan
-
-- **Helmet.js** memasang header keamanan dasar, termasuk kebijakan `cross-origin-resource-policy` untuk file unggahan.
-- **CORS** hanya mengizinkan origin dari `FRONTEND_URL`, dengan nilai bawaan `http://localhost:5173`.
-- **Rate limit** memakai tabel batas waktu per IP dan mengirim header `Retry-After` saat respons `429`. Login dibatasi 10 percobaan per 15 menit, pesanan 8 per 10 menit, unggahan bukti 10 per 15 menit, dan chat 20 pesan per 5 menit.
-- **Upload** memakai MIME allowlist. Gambar hanya JPG, PNG, atau WEBP. Desain Konveksi boleh PDF atau ZIP. Ukuran maksimal 5 MB untuk gambar dan 15 MB untuk desain.
-- **Nama file unggahan** dibuat acak dengan `crypto.randomUUID()` dan ekstensi ditentukan dari MIME, bukan dari nama file asli.
-- **Query** yang menerima input pengguna memakai placeholder `$1`, `$2`, dan seterusnya.
-- **Autentikasi staf** memakai JWT dan password di-hash dengan bcrypt. Route yang mengubah data memeriksa peran pengguna.
-- **Error handler** mengubah JSON rusak dan kesalahan upload menjadi respons `400`, lalu menyembunyikan detail server pada respons `500`.
-
-## Instalasi dan Menjalankan Lokal
+## Panduan Instalasi Lokal
 
 ### Prasyarat
+- **Node.js** versi `18.x` atau lebih baru
+- **Python** versi `3.10` atau lebih baru
+- **PostgreSQL** versi `14` atau lebih baru (berjalan di lokal)
 
-- Node.js `20.19+` atau `22.12+` (dibutuhkan Vite 8)
-- PostgreSQL 13 atau lebih baru
-- npm
-
-### 1. Siapkan database
-
+### 1. Clone Repository
 ```bash
-createdb -U postgres inforsa_store
+git clone [https://github.com/ariscandra/instore.git](https://github.com/ariscandra/instore.git)
+cd instore/inforsa_store
 ```
 
-Bila `createdb` tidak tersedia, buat database lewat psql:
+### 2. Setup Database & Backend Express (`port 5000`)
+Buat database kosong di PostgreSQL lokal (misalnya `inforsa_store`), lalu masuk ke folder `backend`:
 
 ```bash
-psql -U postgres -c "CREATE DATABASE inforsa_store;"
-```
-
-Skema dibuat otomatis oleh `seed.js`. File `database.sql` disediakan sebagai referensi skema dan tidak perlu dijalankan pada instalasi baru.
-
-### 2. Konfigurasi backend
-
-```bash
-cd inforsa_store/backend
-npm install
-```
-
-Salin contoh konfigurasi, lalu isi nilainya:
-
-```bash
-# PowerShell
-Copy-Item .env.example .env
-
-# Bash
+cd backend
 cp .env.example .env
 ```
-
-Contoh isi `.env`:
-
-```env
-PORT=5000
-FRONTEND_URL=http://localhost:5173
-APP_URL=http://localhost:5173
-
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=postgres
-DB_PASSWORD=password-postgres
-DB_NAME=inforsa_store
-
-JWT_SECRET=ganti-dengan-secret-acak-yang-panjang
-JWT_EXPIRES_IN=8h
-
-WA_CONTACT=6281234567890
-WA_DISPLAY=+62 812-3456-7890
-
-AI_PROVIDER=groq
-GROQ_API_KEY=
-GROQ_MODEL=llama-3.3-70b-versatile
-GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.5-flash
-CUSTOM_AI_URL=http://localhost:8000/predict
-CUSTOM_AI_API_KEY=
-```
-
-Notifikasi email bersifat opsional. Isi `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `EMAIL_TEKNISI`, dan `EMAIL_KONVEKSI` bila fitur email ingin diaktifkan.
-
-### 3. Isi data awal
+Sesuaikan kredensial PostgreSQL, `JWT_SECRET`, dan SMTP di dalam `inforsa_store/backend/.env`, lalu jalankan instalasi, migrasi, dan *seeding*:
 
 ```bash
+npm install
+npm run migrate
 npm run seed
+npm start
 ```
+Server Express akan berjalan di `http://localhost:5000`. Verifikasi dengan membuka `http://localhost:5000/api/v1/health` (`{"status":"ok"}`).
 
-Perintah ini membuat ulang seluruh tabel, mengisi data master, dan menambahkan tepat 50 pesanan demo:
+### 3. Setup AI Service FastAPI (`port 8000`)
+Buka terminal baru dan masuk ke folder `ai_service`:
 
-- 25 pesanan Servis dan 25 pesanan Konveksi
-- 10 `Menunggu Konfirmasi`, 10 `Menunggu Pembayaran DP`, 15 `Diproses`, 12 `Selesai`, dan 3 `Ditolak`
-- 12 ulasan untuk pesanan yang sudah selesai
+<details>
+<summary><strong>Perintah Setup Windows (PowerShell)</strong></summary>
 
-`npm run seed` bersifat destruktif. Semua data lama di database tujuan akan dihapus. Untuk mengganti pesanan saja tanpa menghapus layanan, dokumentasi, akun, dan pengaturan QRIS, gunakan:
+```powershell
+cd inforsa_store/ai_service
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+</details>
+
+<details>
+<summary><strong>Perintah Setup Linux / macOS (Bash)</strong></summary>
 
 ```bash
-npm run seed:pesanan
+cd inforsa_store/ai_service
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
 ```
+</details>
 
-### 4. Jalankan backend
-
+Isi `GEMINI_API_KEY` di dalam `inforsa_store/ai_service/.env`, kemudian jalankan server FastAPI:
 ```bash
-npm run dev
+uvicorn app.main:app --reload --port 8000
 ```
+Dokumentasi interaktif Swagger tersedia di `http://127.0.0.1:8000/docs`.
 
-Backend berjalan di `http://localhost:5000`. Untuk mode produksi, gunakan `npm start`.
-
-### 5. Jalankan frontend
-
-Buka terminal kedua:
+### 4. Setup Frontend (`port 5173`)
+Buka terminal baru dan masuk ke folder `frontend`:
 
 ```bash
 cd inforsa_store/frontend
-npm install
-```
-
-Salin konfigurasi frontend:
-
-```bash
-# PowerShell
-Copy-Item .env.example .env
-
-# Bash
 cp .env.example .env
+npm install
+npm run dev
 ```
+Buka aplikasi di browser melalui `http://localhost:5173`.
 
-Isi `.env`:
+---
+
+## Konfigurasi Environment
+
+> **Catatan:** Untuk backend Express, gunakan template dari `inforsa_store/backend/.env.example` (bukan `.env.example` di root).
+
+<details>
+<summary><strong>1. Konfigurasi <code>inforsa_store/backend/.env</code></strong></summary>
+
+```env
+NODE_ENV=development
+PORT=5000
+
+# PostgreSQL
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=inforsa_store
+DB_USER=postgres
+DB_PASSWORD=password_lokal_anda
+
+# Keamanan & CORS (Wajib minimal 32 karakter saat NODE_ENV=production)
+JWT_SECRET=ganti_dengan_string_acak_minimal_32_karakter
+CORS_ORIGIN=http://localhost:5173
+
+# Integrasi AI Service (FastAPI)
+AI_PROVIDER=custom
+CUSTOM_AI_URL=[http://127.0.0.1:8000/predict](http://127.0.0.1:8000/predict)
+AI_SERVICE_BASE_URL=[http://127.0.0.1:8000](http://127.0.0.1:8000)
+# GROQ_API_KEY=opsional_sebagai_cadangan_fallback
+
+# Email Notifikasi (SMTP)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=email_anda@gmail.com
+SMTP_PASS=app_password_smtp
+SMTP_FROM="INFORSA Store <email_anda@gmail.com>"
+```
+</details>
+
+<details>
+<summary><strong>2. Konfigurasi <code>inforsa_store/ai_service/.env</code></strong></summary>
+
+```env
+GEMINI_API_KEY=isi_dengan_api_key_google_ai_studio
+```
+</details>
+
+<details>
+<summary><strong>3. Konfigurasi <code>inforsa_store/frontend/.env</code></strong></summary>
 
 ```env
 VITE_API_URL=http://localhost:5000/api/v1
 ```
+</details>
 
-Jalankan server development:
+---
 
-```bash
-npm run dev
-```
+## Referensi API Utama
 
-Aplikasi dapat dibuka di:
+### Backend Express (`/api/v1`)
 
-- Frontend: `http://localhost:5173`
-- Backend API: `http://localhost:5000`
-- Halaman masuk staf: `http://localhost:5173/masuk`
+| Method | Endpoint | Akses | Deskripsi |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/health` | Publik | Pengecekan status server dan koneksi database |
+| `GET` | `/api/v1/layanan` | Publik | Mengambil daftar katalog layanan Konveksi & Servis |
+| `POST` | `/api/v1/pesanan` | Publik | Membuat pesanan baru & mengirim tiket ke email |
+| `GET` | `/api/v1/pesanan/:kode` | Publik | Melacak detail dan status tiket berdasarkan kode pesanan |
+| `POST` | `/api/v1/pesanan/:kode/pembayaran` | Publik | Mengunggah bukti pembayaran DP / pelunasan |
+| `PATCH` | `/api/v1/pesanan/:kode/resubmit` | Publik | Mengajukan ulang berkas/desain pesanan |
+| `POST` | `/api/v1/chat` | Publik | Mengirim pertanyaan ke asisten AI (diteruskan ke FastAPI) |
+| `GET` / `POST` | `/api/v1/ulasan` | Publik | Melihat daftar ulasan terverifikasi dan mengirim ulasan |
+| `POST` | `/api/v1/auth/login` | Publik | Autentikasi staf dashboard (`admin`, `konveksi`, `servis`) |
+| `PATCH` | `/api/v1/pesanan/:kode` | Staf | Memperbarui status pesanan, harga final, dan verifikasi DP |
 
-### 6. Akun staf awal
+### AI Microservice FastAPI (`:8000`)
 
-Saat menjalankan `npm run seed` di lingkungan pengembangan, akun staf (`admin`, `teknisi1`, `konveksi1`) dibuat menggunakan `SEED_DEFAULT_PASSWORD` (bila diatur di `.env`) atau password acak sekali tampil di output terminal. Segera ubah password melalui dasbor Admin sebelum dipakai di produksi.
+| Method | Endpoint | Deskripsi |
+| :--- | :--- | :--- |
+| `GET` | `/health` | Health check layanan Python FastAPI |
+| `POST` | `/predict` | Menerima `{ message, history, system_prompt }` dan mengembalikan `{ reply }` |
+| `POST` | `/order-confirmation` | Menerima `{ kode_pesanan, nama_customer, nama_layanan, status }` dan menghasilkan narasi konfirmasi pesanan |
 
-## Perintah npm
+---
 
-### Backend
+## Checklist Deployment Produksi
 
-| Perintah | Fungsi |
-| :--- | :--- |
-| `npm run dev` | Menjalankan server dengan nodemon |
-| `npm start` | Menjalankan server tanpa nodemon |
-| `npm run seed` | Membuat ulang skema dan seluruh data demo |
-| `npm run seed:pesanan` | Mengganti pesanan demo tanpa menghapus data master |
-| `npm run migrate` | Memperbarui skema database yang sudah ada |
+1. **Mode Produksi & Secret:** Atur `NODE_ENV=production` di `backend/.env` dan pastikan `JWT_SECRET` memiliki panjang **minimal 32 karakter acak** (server secara otomatis menolak berjalan di mode produksi jika syarat ini tidak terpenuhi).
+2. **Inisialisasi Database Produksi:** Jalankan `npm run migrate` dan aktifkan flag `FORCE_SEED=1` saat menjalankan `npm run seed` untuk pertama kali (`FORCE_SEED=1 npm run seed`).
+3. **Koneksi Antar-Layanan:**
+   - Jika **Express** dan **FastAPI** di-deploy pada **satu VPS yang sama**, biarkan `CUSTOM_AI_URL=http://127.0.0.1:8000/predict` dan `AI_SERVICE_BASE_URL=http://127.0.0.1:8000` agar komunikasi tetap internal.
+   - Jika di-deploy pada **layanan/container terpisah**, arahkan kedua variabel tersebut ke domain HTTPS layanan FastAPI dan jalankan Uvicorn dengan `--host 0.0.0.0`.
+4. **Penyimpanan Persisten:** Pastikan direktori `inforsa_store/backend/uploads/` menggunakan volume penyimpanan persisten agar berkas desain, QRIS, dan bukti pembayaran tidak terhapus saat *redeploy*.
 
-### Frontend
+---
 
-| Perintah | Fungsi |
-| :--- | :--- |
-| `npm run dev` | Menjalankan server development Vite |
-| `npm run build` | Membuat build produksi di folder `dist` |
-| `npm run preview` | Menjalankan hasil build secara lokal |
-| `npm run lint` | Menjalankan ESLint |
+## Tim Pengembang
 
-## Catatan Operasional
+Dikembangkan oleh **Tim Capstone A26-CS251** pada program **ASAH 2026** bekerja sama dengan **INFORSA Universitas Mulawarman**.
 
-- Kode tiket dibuat dengan format `INF-YYMMDD-XXX` dan unik untuk setiap pesanan.
-- Alur status Servis: `Menunggu Konfirmasi` ke `Diproses`, lalu `Selesai`. Pesanan juga dapat ditolak.
-- Alur status Konveksi: `Menunggu Konfirmasi` ke `Menunggu Pembayaran DP`, lalu `Diproses`, lalu `Selesai`.
-- Nominal DP Konveksi dihitung dengan `Math.ceil(total_harga_rp × 0.5)`. Pembayaran baru dapat diverifikasi admin setelah bukti transfer diunggah.
-- Pesanan harus memiliki dokumentasi pengerjaan sebelum ditandai `Selesai`. Pesanan Konveksi juga harus memiliki DP terverifikasi.
-- File unggahan disimpan di `inforsa_store/backend/uploads/` dan disajikan melalui `/uploads`.
-
-## Pengembang
-
-INFORSA, Sistem Informasi, Fakultas Teknik, Universitas Mulawarman.
-
-Repositori ini disiapkan untuk kebutuhan akademik dan operasional layanan fakultas.
